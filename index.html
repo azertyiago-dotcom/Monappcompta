@@ -5,8 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#f1f5f9">
     <title>Ma Compta Pro</title>
-    <!-- qrcode-generator (version complète avec support SVG) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
         body { background-color: #f1f5f9; color: #1e293b; padding: 15px; padding-bottom: 40px; scrollbar-width: thin; }
@@ -543,46 +541,7 @@ function renderBackupStatus() {
     el.className = "bak-status" + (depuis ? " alerte" : "");
 }
 
-// ==========================================
-// GÉNÉRATION QR CODE EN SVG (100% fiable)
-// ==========================================
-function genererQRSvg(texte) {
-    // Si la librairie qrcode-generator n'est pas chargée, on retourne une chaîne vide
-    if (typeof qrcode === 'undefined') {
-        console.warn("Librairie QR non chargée");
-        return "";
-    }
-    try {
-        // typeNumber = 0 (auto), errorCorrectLevel = 'M'
-        const qr = qrcode(0, 'M');
-        qr.addData(texte);
-        qr.make();
-        
-        // Génère le SVG directement (méthode native de la librairie)
-        const cellSize = 4;
-        const margin = 2;
-        const moduleCount = qr.getModuleCount();
-        const size = moduleCount * cellSize + margin * 2;
-        
-        let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">`;
-        svg += `<rect width="${size}" height="${size}" fill="#ffffff"/>`;
-        
-        for (let row = 0; row < moduleCount; row++) {
-            for (let col = 0; col < moduleCount; col++) {
-                if (qr.isDark(row, col)) {
-                    svg += `<rect x="${col * cellSize + margin}" y="${row * cellSize + margin}" width="${cellSize}" height="${cellSize}" fill="#000000"/>`;
-                }
-            }
-        }
-        svg += `</svg>`;
-        return svg;
-    } catch (e) {
-        console.error("Erreur QR:", e);
-        return "";
-    }
-}
-
-// ---------- Génération Facture PDF ----------
+// ---------- Génération Facture PDF (Propre, sans QR) ----------
 function buildFactureHtml(v) {
     const rows = v.items.map(i => {
         const ttc = i.price * i.qty;
@@ -596,15 +555,6 @@ function buildFactureHtml(v) {
             <td style="padding:6px;border-bottom:1px solid #e2e8f0;text-align:right">${fmt(ttc)}</td>
         </tr>`;
     }).join('');
-
-    // Génération du QR Code en SVG inline
-    const qrData = `Facture ${v.id}\nDate: ${v.date}\nTotal: ${v.total.toFixed(2)} EUR\n${v.profil.name || 'Mon Entreprise'}`;
-    const qrSvg = genererQRSvg(qrData);
-    
-    // Fallback si le QR n'a pas pu être généré
-    const qrHtml = qrSvg 
-        ? `<div style="display:inline-block;padding:8px;background:white;border:1px solid #e2e8f0;border-radius:4px;">${qrSvg}<div style="font-size:9px;color:#64748b;text-align:center;margin-top:4px;">Scan pour vérifier</div></div>`
-        : `<div style="padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;font-size:10px;color:#64748b;">QR Code<br>${esc(v.id)}</div>`;
 
     const mentionLegale = v.profil.mention ? esc(v.profil.mention) : "TVA non applicable, art. 293 B du CGI";
 
@@ -620,7 +570,6 @@ function buildFactureHtml(v) {
         .tot div{padding:4px 0}
         .tot .ttc{font-weight:bold;font-size:18px;color:#166534;border-top:2px solid #cbd5e1;padding-top:8px;margin-top:8px}
         .footer{margin-top:40px;font-size:11px;color:#94a3b8;text-align:center;border-top:1px solid #e2e8f0;padding-top:15px}
-        .qr-section{margin-top:30px;text-align:right}
     </style></head><body>
     <div class="hdr">
         <div>
@@ -649,9 +598,6 @@ function buildFactureHtml(v) {
         <div>Total HT : ${fmt(v.ht)}</div>
         <div>Total TVA : ${fmt(v.tva)}</div>
         <div class="ttc">NET À PAYER TTC : ${fmt(v.total)}</div>
-    </div>
-    <div class="qr-section">
-        ${qrHtml}
     </div>
     <div class="footer">
         ${mentionLegale}<br>
@@ -942,15 +888,6 @@ if (window.AndroidBridge && AndroidBridge.consumeSumupResult) {
     const q = AndroidBridge.consumeSumupResult();
     if (q) traiterRetourSumup(q);
 }
-
-// Diagnostic : vérifier si la librairie QR est bien chargée
-window.addEventListener('load', () => {
-    if (typeof qrcode === 'undefined') {
-        console.warn("⚠️ Librairie QR non chargée - vérifiez la connexion internet au premier lancement");
-    } else {
-        console.log("✅ Librairie QR chargée avec succès");
-    }
-});
 </script>
 </body>
 </html>
