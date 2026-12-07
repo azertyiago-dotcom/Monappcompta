@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#f1f5f9">
     <title>Ma Compta Pro</title>
+    <!-- qrcode-generator (version complète avec support SVG) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
         body { background-color: #f1f5f9; color: #1e293b; padding: 15px; padding-bottom: 40px; scrollbar-width: thin; }
@@ -38,7 +40,6 @@
         .totals .ttc { font-weight: 700; font-size: 16px; color: #166534; border-top: 1px solid #cbd5e1; padding-top: 8px; margin-top: 6px; }
         .bak-status { font-size: 12px; padding: 10px; border-radius: 8px; background: #f1f5f9; color: #475569; margin-bottom: 8px; }
         .bak-status.alerte { background: #fee2e2; color: #991b1b; font-weight: 600; }
-        
         .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
         .kpi { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
         .kpi .kpi-label { font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700; }
@@ -50,7 +51,6 @@
         .kpi.accent .kpi-value { color: #1d4ed8; }
         .kpi.green { background: #f0fdf4; border-color: #bbf7d0; }
         .kpi.green .kpi-value { color: #166534; }
-        
         .alerte-stock { background: #fef3c7; border: 1px solid #f59e0b; border-radius: 10px; padding: 12px; margin-bottom: 15px; font-size: 13px; color: #92400e; }
         .alerte-stock strong { color: #78350f; }
         .separator { border-top: 1px dashed #cbd5e1; margin: 12px 0; }
@@ -58,7 +58,6 @@
         .badge.blue { background: #dbeafe; color: #1e40af; }
         .avoir-tag { background: #fef2f2; color: #991b1b; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; }
         .vente-avoir { opacity: 0.6; text-decoration: line-through; }
-        
         #custom-toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #1e293b; color: white; padding: 12px 24px; border-radius: 8px; font-size: 14px; font-weight: 500; z-index: 9999; opacity: 0; transition: opacity 0.3s; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,0.15); text-align: center; max-width: 90%; }
     </style>
 </head>
@@ -86,34 +85,18 @@
     <input type="text" id="cfg-sumup" placeholder="Créée sur me.sumup.com/developers" autocomplete="off" oninput="saveConfig()">
 </div>
 
-<!-- Tableau de bord mensuel -->
 <div class="box">
     <h2>📊 Tableau de Bord du Mois</h2>
     <div class="kpi-grid">
-        <div class="kpi accent">
-            <div class="kpi-label">CA du mois</div>
-            <div class="kpi-value" id="kpi-ca-mois">0,00 €</div>
-            <div class="kpi-delta" id="kpi-ca-delta"></div>
-        </div>
-        <div class="kpi green">
-            <div class="kpi-label">Marge brute</div>
-            <div class="kpi-value" id="kpi-marge-mois">0,00 €</div>
-            <div class="kpi-delta" id="kpi-marge-taux"></div>
-        </div>
+        <div class="kpi accent"><div class="kpi-label">CA du mois</div><div class="kpi-value" id="kpi-ca-mois">0,00 €</div><div class="kpi-delta" id="kpi-ca-delta"></div></div>
+        <div class="kpi green"><div class="kpi-label">Marge brute</div><div class="kpi-value" id="kpi-marge-mois">0,00 €</div><div class="kpi-delta" id="kpi-marge-taux"></div></div>
     </div>
     <div class="kpi-grid">
-        <div class="kpi">
-            <div class="kpi-label">TVA (si applicable)</div>
-            <div class="kpi-value" id="kpi-tva-mois">0,00 €</div>
-        </div>
-        <div class="kpi">
-            <div class="kpi-label">Panier moyen</div>
-            <div class="kpi-value" id="kpi-panier">0,00 €</div>
-            <div class="kpi-delta" id="kpi-nb-factures"></div>
-        </div>
+        <div class="kpi"><div class="kpi-label">TVA (si applicable)</div><div class="kpi-value" id="kpi-tva-mois">0,00 €</div></div>
+        <div class="kpi"><div class="kpi-label">Panier moyen</div><div class="kpi-value" id="kpi-panier">0,00 €</div><div class="kpi-delta" id="kpi-nb-factures"></div></div>
     </div>
     <div class="separator"></div>
-    <h2 style="border:none;padding:0;margin-bottom:8px">💰 À rapprocher (relevés bancaires)</h2>
+    <h2 style="border:none;padding:0;margin-bottom:8px">💰 À rapprocher</h2>
     <div id="top-rapprochement"></div>
     <div class="separator"></div>
     <h2 style="border:none;padding:0;margin-bottom:8px">🔥 Top 5 articles (30 derniers jours)</h2>
@@ -125,14 +108,10 @@
     <div style="font-size: 28px; font-weight: 700; color: #166534; margin-bottom: 10px;" id="txt-ca">0,00 €</div>
     <label>Période du bilan</label>
     <select id="bil-preset" onchange="appliquerPreset()">
-        <option value="today">Aujourd'hui</option>
-        <option value="yesterday">Hier</option>
-        <option value="week">Cette semaine</option>
-        <option value="month">Ce mois</option>
-        <option value="lastmonth">Mois dernier</option>
-        <option value="3m">3 derniers mois</option>
-        <option value="6m">6 derniers mois</option>
-        <option value="year">Cette année</option>
+        <option value="today">Aujourd'hui</option><option value="yesterday">Hier</option>
+        <option value="week">Cette semaine</option><option value="month">Ce mois</option>
+        <option value="lastmonth">Mois dernier</option><option value="3m">3 derniers mois</option>
+        <option value="6m">6 derniers mois</option><option value="year">Cette année</option>
         <option value="custom">Personnalisée</option>
     </select>
     <div class="grid">
@@ -173,25 +152,14 @@
         <div id="t-stock" class="tab active" onclick="setMode(false)">Depuis Stock</div>
         <div id="t-libre" class="tab" onclick="setMode(true)">Saisie Directe</div>
     </div>
-
-    <div id="v-stock">
-        <label>Choisir le produit</label>
-        <select id="sel-product" onchange="selectProd()"></select>
-    </div>
-
-    <div id="v-libre" class="hidden">
-        <label>Nom de l'article / Prestation</label>
-        <input type="text" id="inp-name-libre" placeholder="Ex: Réparation, Café..." autocomplete="off">
-    </div>
-
+    <div id="v-stock"><label>Choisir le produit</label><select id="sel-product" onchange="selectProd()"></select></div>
+    <div id="v-libre" class="hidden"><label>Nom de l'article / Prestation</label><input type="text" id="inp-name-libre" placeholder="Ex: Réparation, Café..." autocomplete="off"></div>
     <div class="grid3">
         <div><label>Prix TTC (€)</label><input type="number" id="inp-price" step="0.01" inputmode="decimal" placeholder="0.00"></div>
         <div><label>TVA (%)</label><input type="number" id="inp-tva" step="0.1" inputmode="decimal" value="0" min="0" max="100"></div>
         <div><label>Qté</label><input type="number" id="inp-qty" inputmode="numeric" value="1" min="1"></div>
     </div>
-
     <button class="btn-gray" onclick="addPanier()">➕ Ajouter au panier</button>
-
     <div style="margin-top: 15px; border-top: 1px dashed #cbd5e1; padding-top: 12px;">
         <label>Panier Actuel :</label>
         <div id="liste-panier"></div>
@@ -202,7 +170,6 @@
             <div class="ttc"><span>TOTAL TTC</span><span id="tot-ttc">0,00 €</span></div>
         </div>
     </div>
-
     <label style="margin-top:12px">Mode de paiement</label>
     <select id="sel-pay">
         <option value="Espèces">💵 Espèces</option>
@@ -212,7 +179,6 @@
         <option value="Virement">🏦 Virement</option>
         <option value="Autre">➕ Autre</option>
     </select>
-
     <button class="btn-blue" onclick="encaisser()" style="font-size:16px;padding:14px;margin-top:15px">🔒 Encaisser et Générer la Facture</button>
 </div>
 
@@ -220,7 +186,6 @@
     <h2>📦 Gestion du Stock</h2>
     <label>🔍 Rechercher un article</label>
     <input type="text" id="search-stock" placeholder="Nom du produit..." autocomplete="off" oninput="stockSearch=this.value; renderStock()">
-    
     <label style="margin-top:12px">Nouvel article</label>
     <input type="text" id="stk-name" placeholder="Ex: T-shirt XL" autocomplete="off">
     <div class="grid4">
@@ -232,7 +197,6 @@
     <label>Seuil d'alerte stock bas (défaut 3)</label>
     <input type="number" id="stk-seuil" inputmode="numeric" placeholder="3" min="0">
     <button class="btn-dark" onclick="createStock()">Créer l'article</button>
-
     <label style="margin-top: 15px;">Inventaire Réel :</label>
     <div id="liste-stock"></div>
 </div>
@@ -241,7 +205,6 @@
     <h2>📜 Historique des Factures</h2>
     <label>🔍 Rechercher (N°, article, mode)</label>
     <input type="text" id="search-history" placeholder="Recherche..." autocomplete="off" oninput="historySearch=this.value; renderHistorique()">
-    
     <div style="display:flex;gap:6px;margin:10px 0">
         <button class="btn-gray btn-mini" style="flex:1;padding:10px" onclick="exporterToutCsv()">📊 Tout exporter en CSV</button>
     </div>
@@ -250,11 +213,6 @@
 </div>
 
 <script>
-// ==========================================
-// MICRO-GÉNÉRATEUR QR CODE (Zéro Dépendance)
-// ==========================================
-var QRCodeGenerator=(function(){var t=function(t,e,r){this._typeNumber=t,this._errorCorrectLevel=e,this._modules=null,this._moduleCount=0,this._dataCache=null,this._dataList=[];for(var n=0;n<r.length;n++){var i=r[n];this._dataList.push(new q(i.mode,i.data))}this._make()};t.prototype={addData:function(e,r){this._dataList.push(new q(r,e)),this._dataCache=null},isDark:function(t,e){if(t<0||this._moduleCount<=t||e<0||this._moduleCount<=e)throw new Error(t+","+e);return this._modules[t][e]},getModuleCount:function(){return this._moduleCount},make:function(){this._make()},_make:function(){if(this._typeNumber<1){var t=1;for(t=1;t<40;t++){for(var e=O.getRSBlocks(t,this._errorCorrectLevel),r=new L,n=0;n<e.length;n++)r.put(e[n].dataCount,8);if(r.getLengthInBits()>=this._getTotalDataLength()){this._typeNumber=t;break}}if(this._typeNumber<1)throw new Error("Data overflow")}this._moduleCount=4*this._typeNumber+17,this._modules=new Array(this._moduleCount);for(var i=0;i<this._moduleCount;i++){this._modules[i]=new Array(this._moduleCount);for(var a=0;a<this._moduleCount;a++)this._modules[i][a]=null}this._setupPositionProbePattern(0,0),this._setupPositionProbePattern(this._moduleCount-7,0),this._setupPositionProbePattern(0,this._moduleCount-7),this._setupPositionAdjustPattern(),this._setupTimingPattern(),this._setupTypeInfo(true,0),this._typeNumber>=7&&this._setupTypeNumber(true),null==this._dataCache&&(this._dataCache=t.createData(this._typeNumber,this._errorCorrectLevel,this._dataList)),this._mapData(this._dataCache,0)},_setupPositionProbePattern:function(t,e){for(var r=-1;r<=7;r++)if(!(t+r<=-1||this._moduleCount<=t+r))for(var n=-1;n<=7;n++)e+n<=-1||this._moduleCount<=e+n||(this._modules[t+r][e+n]=0<=r&&r<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==r||6==r)||2<=r&&r<=4&&2<=n&&n<=4)},_setupTimingPattern:function(){for(var t=8;t<this._moduleCount-8;t++)null==this._modules[t][6]&&(this._modules[t][6]=t%2==0),null==this._modules[6][t]&&(this._modules[6][t]=t%2==0)},_setupPositionAdjustPattern:function(){for(var t=O.getPatternPosition(this._typeNumber),e=0;e<t.length;e++)for(var r=0;r<t.length;r++){var n=t[e],i=t[r];if(null==this._modules[n][i])for(var a=-2;a<=2;a++)for(var s=-2;s<=2;s++)this._modules[n+a][i+s]=-2==a||2==a||-2==s||2==s||0==a&&0==s}},_setupTypeNumber:function(t){for(var e=O.getBCHTypeNumber(this._typeNumber),r=0;r<18;r++){var n=!t&&1==(e>>r&1);this._modules[Math.floor(r/3)][r%3+this._moduleCount-8-3]=n}for(r=0;r<18;r++){n=!t&&1==(e>>r&1);this._modules[r%3+this._moduleCount-8-3][Math.floor(r/3)]=n}},_setupTypeInfo:function(t,e){for(var r=this._errorCorrectLevel<<3|e,n=O.getBCHTypeInfo(r),i=0;i<15;i++){var a=!t&&1==(n>>i&1);i<6?this._modules[i][8]=a:i<8?this._modules[i+1][8]=a:this._modules[this._moduleCount-15+i][8]=a}for(i=0;i<15;i++){a=!t&&1==(n>>i&1);i<8?this._modules[8][this._moduleCount-i-1]=a:i<9?this._modules[8][15-i-1+1]=a:this._modules[8][15-i-1]=a}this._modules[this._moduleCount-8][8]=!t},_mapData:function(t,e){for(var r=-1,n=this._moduleCount-1,i=7,a=0,s=this._moduleCount-1;s>0;s-=2)for(6==s&&s--;;){for(var o=0;o<2;o++)if(null==this._modules[n][s-o]){var h=false;a<t.length&&(h=1==(t[a]>>>i&1));var f=O.getMask(this._typeNumber,n,s-o);f&&(h=!h),this._modules[n][s-o]=h,i--,-1==i&&(a++,i=7)}if(n+=r,n<0||this._moduleCount<=n){n-=r,r=-r;break}}}},t.createData=function(t,e,r){for(var n=O.getRSBlocks(t,e),i=new L,a=0;a<r.length;a++){var s=r[a];i.put(s.mode,4),i.put(s.getLength(),O.getLengthInBits(s.mode,t)),s.write(i)}for(var h=0,a=0;a<n.length;a++)h+=n[a].dataCount;if(i.getLengthInBits()>8*h)throw new Error("code length overflow. ("+i.getLengthInBits()+">"+8*h+")");for(i.getLengthInBits()+4<=8*h&&i.put(0,4);i.getLengthInBits()%8!=0;)i.putBit(false);for(;;){if(i.getLengthInBits()>=8*h)break;if(i.put(236,8),i.getLengthInBits()>=8*h)break;i.put(17,8)}return t.createBytes(i,n)},t.createBytes=function(t,e){for(var r=0,n=0,i=0,a=new Array(e.length),s=new Array(e.length),o=0;o<e.length;o++){var h=e[o].dataCount,f=e[o].totalCount-h;n=Math.max(n,h),i=Math.max(i,f),a[o]=new Array(h);for(var c=0;c<a[o].length;c++)a[o][c]=255&t.buffer[c+r];r+=h;var d=O.getErrorCorrectPolynomial(f),u=new $(a[o],d.getLength()-1),l=u.mod(d);s[o]=new Array(d.getLength()-1);for(c=0;c<s[o].length;c++){var p=c+l.getLength()-s[o].length;s[o][c]=p>=0?l.get(p):0}}for(var g=0,c=0;c<e.length;c++)g+=e[c].totalCount;for(var m=new Array(g),v=0,c=0;c<n;c++)for(o=0;o<e.length;o++)c<a[o].length&&(m[v++]=a[o][c]);for(c=0;c<i;c++)for(o=0;o<e.length;o++)c<s[o].length&&(m[v++]=s[o][c]);return m};var e=function(t,e){this.mode=t,this.data=e};e.prototype={getLength:function(){return this.data.length},write:function(t){for(var e=0;e<this.data.length;e++)t.put(this.data.charCodeAt(e),8)}};var r=function(t,e){this.totalCount=t,this.dataCount=e},n=function(){this.buffer=[],this.length=0};n.prototype={get:function(t){var e=Math.floor(t/8);return 1==(this.buffer[e]>>>7-t%8&1)},put:function(t,e){for(var r=0;r<e;r++)this.putBit(1==(t>>>e-r-1&1))},getLengthInBits:function(){return this.length},putBit:function(t){var e=Math.floor(this.length/8);this.buffer.length<=e&&this.buffer.push(0),t&&(this.buffer[e]|=128>>>this.length%8),this.length++}};var i=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],a=function(t,e){this.typeNumber=t,this.errorCorrectLevel=e,this.dataList=[]};a.prototype={addData:function(t){this.dataList.push(new e(4,t))},isDark:function(t,e){throw new Error("not implemented")},getModuleCount:function(){throw new Error("not implemented")},make:function(){throw new Error("not implemented")}};var s=function(t,e){this.mode=4,this.data=t};s.prototype={getLength:function(t){return this.data.length},write:function(t){for(var e=0;e<this.data.length;e++)t.put(this.data.charCodeAt(e),8)}};var o=function(t,e){this.buffer=t,this.length=e};o.prototype={get:function(t){var e=Math.floor(t/8);return 1==(this.buffer[e]>>>7-t%8&1)},put:function(t,e){for(var r=0;r<e;r++)this.putBit(1==(t>>>e-r-1&1))},getLengthInBits:function(){return this.length},putBit:function(t){var e=Math.floor(this.length/8);this.buffer.length<=e&&this.buffer.push(0),t&&(this.buffer[e]|=128>>>this.length%8),this.length++}};var h=function(t,e){if(void 0===t.length)throw new Error(t.length+"/"+e);for(var r=0;r<t.length&&0==t[r];)r++;this.num=new Array(t.length-r+e);for(var n=0;n<t.length-r;n++)this.num[n]=t[n+r]};h.prototype={get:function(t){return this.num[t]},getLength:function(){return this.num.length},multiply:function(t){for(var e=new Array(this.getLength()+t.getLength()-1),r=0;r<this.getLength();r++)for(var n=0;n<t.getLength();n++)e[r+n]^=O.gexp(O.glog(this.get(r))+O.glog(t.get(n)));return new h(e,0)},mod:function(t){if(this.getLength()-t.getLength()<0)return this;for(var e=O.glog(this.get(0))-O.glog(t.get(0)),r=new Array(this.getLength()),n=0;n<this.getLength();n++)r[n]=this.get(n);for(n=0;n<t.getLength();n++)r[n]^=O.gexp(O.glog(t.get(n))+e);return new h(r,0).mod(t)}};var f=function(t,e){this.totalCount=t,this.dataCount=e},c={getRSBlocks:function(t,e){var r=c.getRsBlockTable(t,e);if(void 0===r)throw new Error("bad rs block @ typeNumber:"+t+"/errorCorrectLevel:"+e);for(var n=r.length/3,i=[],a=0;a<n;a++)for(var s=r[3*a+0],o=r[3*a+1],h=r[3*a+2],f=0;f<s;f++)i.push(new f(o,h));return i},getRsBlockTable:function(t,e){switch(e){case 1:return i[4*(t-1)+0];case 0:return i[4*(t-1)+1];case 3:return i[4*(t-1)+2];case 2:return i[4*(t-1)+3]}},getPatternPosition:function(t){return[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]][t-1]},getBCHTypeInfo:function(t){for(var e=t<<10;O.getBCHDigit(e)-O.getBCHDigit(1335)>=0;)e^=1335<<O.getBCHDigit(e)-O.getBCHDigit(1335);return(t<<10|e)^21522},getBCHTypeNumber:function(t){for(var e=t<<12;O.getBCHDigit(e)-O.getBCHDigit(7973)>=0;)e^=7973<<O.getBCHDigit(e)-O.getBCHDigit(7973);return t<<12|e},getBCHDigit:function(t){for(var e=0;0!=t;)e++,t>>>=1;return e},getMask:function(t,e,r){switch(t){case 0:return(e+r)%2==0;case 1:return e%2==0;case 2:return r%3==0;case 3:return(e+r)%3==0;case 4:return(Math.floor(e/2)+Math.floor(r/3))%2==0;case 5:return e*r%2+e*r%3==0;case 6:return(e*r%2+e*r%3)%2==0;case 7:return(e*r%3+(e+r)%2)%2==0;default:throw new Error("bad maskPattern:"+t)}},getErrorCorrectPolynomial:function(t){for(var e=new h([1],0),r=0;r<t;r++)e=e.multiply(new h([1,O.gexp(r)],0));return e},getLengthInBits:function(t,e){if(1<=e&&e<10)switch(t){case 1:return 10;case 2:return 9;case 4:return 8;case 8:return 8;default:throw new Error("mode:"+t)}else if(e<27)switch(t){case 1:return 12;case 2:return 11;case 4:return 16;case 8:return 10;default:throw new Error("mode:"+t)}else{if(!(e<41))throw new Error("type:"+e);switch(t){case 1:return 14;case 2:return 13;case 4:return 16;case 8:return 12;default:throw new Error("mode:"+t)}}},glog:function(t){if(t<1)throw new Error("glog("+t+")");return O.LOG_TABLE[t]},gexp:function(t){for(;t<0;)t+=255;for(;t>=256;)t-=255;return O.EXP_TABLE[t]},LOG_TABLE:new Array(256),EXP_TABLE:new Array(255)};for(var d=0;d<8;d++)c.EXP_TABLE[d]=1<<d;for(d=8;d<256;d++)c.EXP_TABLE[d]=c.EXP_TABLE[d-4]^c.EXP_TABLE[d-5]^c.EXP_TABLE[d-6]^c.EXP_TABLE[d-8];for(d=0;d<255;d++)c.LOG_TABLE[c.EXP_TABLE[d]]=d;var u=function(t,e,r){this.dataCount=t,this.data=e,this.mode=r};u.prototype={getLength:function(){return this.data.length},write:function(t){for(var e=0;e<this.data.length;e++)t.put(this.data.charCodeAt(e),8)}};var l=function(t,e){this.buffer=[],this.length=0,this.mode=t,this.data=e};l.prototype={getLength:function(t){return this.data.length},write:function(t){for(var e=0;e<this.data.length;e++)t.put(this.data.charCodeAt(e),8)}};var $=function(t,e){if(void 0===t.length)throw new Error(t.length+"/"+e);for(var r=0;r<t.length&&0==t[r];)r++;this.num=new Array(t.length-r+e);for(var n=0;n<t.length-r;n++)this.num[n]=t[n+r]};$.prototype={get:function(t){return this.num[t]},getLength:function(){return this.num.length},multiply:function(t){for(var e=new Array(this.getLength()+t.getLength()-1),r=0;r<this.getLength();r++)for(var n=0;n<t.getLength();n++)e[r+n]^=O.gexp(O.glog(this.get(r))+O.glog(t.get(n)));return new $(e,0)},mod:function(t){if(this.getLength()-t.getLength()<0)return this;for(var e=O.glog(this.get(0))-O.glog(t.get(0)),r=new Array(this.getLength()),n=0;n<this.getLength();n++)r[n]=this.get(n);for(n=0;n<t.getLength();n++)r[n]^=O.gexp(O.glog(t.get(n))+e);return new $(r,0).mod(t)}};var O=c;return{create:function(e,r,n){var i=new t(e,r,[new s(n)]);return i.make(),i}}})();
-
 // ==========================================
 // ÉTAT & UTILITAIRES
 // ==========================================
@@ -352,9 +310,7 @@ function createStock() {
     const tva = parseNumber(document.getElementById('stk-tva').value);
     const qty = parseInt(document.getElementById('stk-qty').value) || 0;
     const seuil = parseInt(document.getElementById('stk-seuil').value) || 3;
-
     if (!name || isNaN(price) || isNaN(tva) || price < 0) { showToast("⚠️ Données invalides."); return; }
-
     stocks.push({ id: "ID-" + Date.now(), name, price, buyPrice: isNaN(buyPrice) ? null : buyPrice, tva, qty, seuil });
     ['stk-name','stk-price','stk-buyprice','stk-qty','stk-seuil'].forEach(id => document.getElementById(id).value = "");
     document.getElementById('stk-tva').value = "0";
@@ -381,9 +337,7 @@ function addPanier() {
     const qty = parseInt(document.getElementById('inp-qty').value) || 1;
     const price = parseNumber(document.getElementById('inp-price').value);
     const tva = parseNumber(document.getElementById('inp-tva').value);
-
     if (isNaN(price) || price < 0) { showToast("⚠️ Prix invalide."); return; }
-
     let name, pId = "MANUEL", buyPrice = null;
     if (isLibre) {
         name = document.getElementById('inp-name-libre').value.trim();
@@ -394,7 +348,6 @@ function addPanier() {
         if (stocks[idx].qty < qty) { showToast("⚠️ Stock insuffisant."); return; }
         name = stocks[idx].name; pId = stocks[idx].id; buyPrice = stocks[idx].buyPrice;
     }
-
     panier.push({ pId, name, qty, price, tva, buyPrice, total: price * qty });
     document.getElementById('inp-name-libre').value = "";
     document.getElementById('inp-price').value = "";
@@ -413,7 +366,7 @@ function computeTotaux(list) {
     return { ht, tva, ttc };
 }
 
-// ---------- Numérotation Pro (FA-ANNEE-XXXX) ----------
+// ---------- Numérotation Pro ----------
 function prochainNumero() {
     const year = new Date().getFullYear();
     let max = 0;
@@ -434,20 +387,16 @@ function prochainNumeroAvoir() {
     return `AV-${year}-${String(max + 1).padStart(4, '0')}`;
 }
 
-// ---------- Encaissement & Facturation ----------
+// ---------- Encaissement ----------
 function encaisser() {
     if (panier.length === 0) { showToast("Panier vide."); return; }
     const payMode = document.getElementById('sel-pay').value;
-    
     if (payMode === "Carte (SumUp)" && window.AndroidBridge && AndroidBridge.sumupPay && config.sumupKey) {
         lancerSumup(); return;
     }
     if (payMode === "Carte (Up2pay)") {
         const t = computeTotaux(panier);
-        askConfirm("Confirmer l'encaissement Up2pay ?",
-            "Avez-vous bien encaissé " + fmt(t.ttc) + " dans l'application Up2pay ?",
-            "Oui, enregistrer", "Annuler",
-            ok => { if (ok) cloturer(payMode, panier, null); });
+        askConfirm("Confirmer l'encaissement Up2pay ?", "Avez-vous bien encaissé " + fmt(t.ttc) + " dans l'application Up2pay ?", "Oui, enregistrer", "Annuler", ok => { if (ok) cloturer(payMode, panier, null); });
         return;
     }
     cloturer(payMode, panier, null);
@@ -460,7 +409,6 @@ function cloturer(payMode, lignes, extra) {
             if (idx !== -1) stocks[idx].qty -= item.qty;
         }
     });
-
     const t = computeTotaux(lignes);
     const fRef = prochainNumero();
     const nouvelleVente = {
@@ -470,13 +418,14 @@ function cloturer(payMode, lignes, extra) {
         items: lignes.map(i => ({ name: i.name, qty: i.qty, price: i.price, tva: i.tva, buyPrice: i.buyPrice }))
     };
     if (extra) nouvelleVente.sumup = extra;
-    
     ventes.push(nouvelleVente);
     panier = [];
     saveVentes(); saveCompteur(); saveStocks();
     renderAll();
-    
     showToast("✅ Facture " + fRef + " générée (" + fmt(t.ttc) + ")");
+    setTimeout(() => {
+        askConfirm("Facture générée", "Voulez-vous exporter/partager la facture " + fRef + " au format PDF ?", "Oui, partager", "Plus tard", (ok) => { if (ok) exportPdf(fRef); });
+    }, 500);
 }
 
 // ---------- Avoir ----------
@@ -484,32 +433,22 @@ function creerAvoir(idVente) {
     const v = ventes.find(x => x.id === idVente);
     if (!v) { showToast("Facture introuvable."); return; }
     if (v.avoir || v.annulee) { showToast("Cette facture a déjà un avoir."); return; }
-    
-    askConfirm("Créer un avoir ?",
-        "Un avoir sera créé pour " + fmt(v.total) + ". Les articles seront remis en stock.",
-        "Créer l'avoir", "Annuler",
-        ok => {
-            if (!ok) return;
-            const refAv = prochainNumeroAvoir();
-            
-            (v.items || []).forEach(item => {
-                const s = stocks.find(p => p.name === item.name);
-                if (s) s.qty += item.qty;
-            });
-            v.annulee = true;
-            v.avoirId = refAv;
-            
-            ventes.push({
-                id: refAv, date: new Date().toLocaleString('fr-FR'), dateTs: Date.now(),
-                ht: v.ht, tva: v.tva, total: v.total, payment: v.payment,
-                profil: { ...profil },
-                items: (v.items || []).map(i => ({ ...i })),
-                avoir: true, refVente: v.id
-            });
-            saveVentes(); saveCompteur(); saveStocks();
-            renderAll();
-            showToast("✅ Avoir " + refAv + " créé");
+    askConfirm("Créer un avoir ?", "Un avoir sera créé pour " + fmt(v.total) + ". Les articles seront remis en stock.", "Créer l'avoir", "Annuler", ok => {
+        if (!ok) return;
+        const refAv = prochainNumeroAvoir();
+        (v.items || []).forEach(item => { const s = stocks.find(p => p.name === item.name); if (s) s.qty += item.qty; });
+        v.annulee = true; v.avoirId = refAv;
+        ventes.push({
+            id: refAv, date: new Date().toLocaleString('fr-FR'), dateTs: Date.now(),
+            ht: v.ht, tva: v.tva, total: v.total, payment: v.payment,
+            profil: { ...profil },
+            items: (v.items || []).map(i => ({ ...i })),
+            avoir: true, refVente: v.id
         });
+        saveVentes(); saveCompteur(); saveStocks();
+        renderAll();
+        showToast("✅ Avoir " + refAv + " créé");
+    });
 }
 
 // ---------- SumUp ----------
@@ -528,16 +467,13 @@ function traiterRetourSumup(q) {
     const params = new URLSearchParams(q);
     if ((params.get('smp-status') || '').toLowerCase() === 'success') {
         cloturer("Carte (SumUp)", p.lignes, { tx: params.get('smp-tx-code') || "" });
-    } else {
-        showToast("Paiement SumUp annulé ou échoué.");
-    }
+    } else { showToast("Paiement SumUp annulé ou échoué."); }
 }
 window.__onSumupResult = traiterRetourSumup;
 function validerPending() {
     const p = JSON.parse(localStorage.getItem('sumup_pending') || "null");
     if (!p) return;
-    askConfirm("Paiement reçu ?", "Confirmez-vous avoir encaissé " + fmt(p.total) + " dans SumUp ?",
-        "Oui, clôturer", "Non", ok => { if (ok) { localStorage.removeItem('sumup_pending'); cloturer("Carte (SumUp)", p.lignes, { tx: "", manuel: true }); }});
+    askConfirm("Paiement reçu ?", "Confirmez-vous avoir encaissé " + fmt(p.total) + " dans SumUp ?", "Oui, clôturer", "Non", ok => { if (ok) { localStorage.removeItem('sumup_pending'); cloturer("Carte (SumUp)", p.lignes, { tx: "", manuel: true }); }});
 }
 function abandonnerPending() {
     askConfirm("Abandonner ?", "Aucune facture ne sera créée.", "Abandonner", "Retour", ok => { if (ok) { localStorage.removeItem('sumup_pending'); renderPending(); }});
@@ -551,71 +487,47 @@ function renderPending() {
 
 // ---------- Sauvegarde / Restauration ----------
 function buildBackup() {
-    return JSON.stringify({
-        app: "MaCompta", version: 2, date: new Date().toISOString(),
-        compteur, compteurAvoir, config, profil, stocks, ventes
-    }, null, 1);
+    return JSON.stringify({ app: "MaCompta", version: 2, date: new Date().toISOString(), compteur, compteurAvoir, config, profil, stocks, ventes }, null, 1);
 }
-function marquerSauvegarde() {
-    try { localStorage.setItem('bak_last', String(Date.now())); } catch(e){}
-    renderBackupStatus();
-}
+function marquerSauvegarde() { try { localStorage.setItem('bak_last', String(Date.now())); } catch(e){} renderBackupStatus(); }
 function sauvegarder() {
     const nom = "MaCompta_" + new Date().toISOString().slice(0, 10) + ".json";
     const data = buildBackup();
-    if (window.AndroidBridge && AndroidBridge.saveBackup) {
-        AndroidBridge.saveBackup(nom, data);
-    } else {
+    if (window.AndroidBridge && AndroidBridge.saveBackup) { AndroidBridge.saveBackup(nom, data); }
+    else {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
-        a.download = nom;
-        a.click();
-        marquerSauvegarde();
-        showToast("💾 Sauvegarde téléchargée");
+        a.download = nom; a.click(); marquerSauvegarde(); showToast("💾 Sauvegarde téléchargée");
     }
 }
-window.__onBackupSaved = function(ok) {
-    if (ok) { marquerSauvegarde(); showToast("✅ Sauvegarde enregistrée"); }
-    else { showToast("❌ Échec de la sauvegarde"); }
-};
+window.__onBackupSaved = function(ok) { if (ok) { marquerSauvegarde(); showToast("✅ Sauvegarde enregistrée"); } else { showToast("❌ Échec"); } };
 function restaurer() {
-    if (window.AndroidBridge && AndroidBridge.pickBackup) {
-        AndroidBridge.pickBackup();
-    } else {
+    if (window.AndroidBridge && AndroidBridge.pickBackup) { AndroidBridge.pickBackup(); }
+    else {
         const inp = document.createElement('input');
         inp.type = 'file'; inp.accept = '.json,application/json';
-        inp.onchange = () => {
-            const f = inp.files[0]; if (!f) return;
-            const r = new FileReader();
-            r.onload = () => window.__onBackupLoaded(String(r.result));
-            r.readAsText(f);
-        };
+        inp.onchange = () => { const f = inp.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => window.__onBackupLoaded(String(r.result)); r.readAsText(f); };
         inp.click();
     }
 }
 window.__onBackupLoaded = function(text) {
     let d = null;
     try { d = text ? JSON.parse(text) : null; } catch(e) { d = null; }
-    if (!d || d.app !== "MaCompta" || !Array.isArray(d.stocks) || !Array.isArray(d.ventes)) {
-        showToast("Fichier invalide."); return;
-    }
+    if (!d || d.app !== "MaCompta" || !Array.isArray(d.stocks) || !Array.isArray(d.ventes)) { showToast("Fichier invalide."); return; }
     const jour = d.date ? new Date(d.date).toLocaleString('fr-FR') : "date inconnue";
-    askConfirm("Restaurer ?", "Sauvegarde du " + jour + " : " + d.ventes.length + " facture(s).\nLes données actuelles seront REMPLACÉES.",
-        "Restaurer", "Annuler", (ok) => {
-            if (!ok) return;
-            stocks = (d.stocks || []).map(s => Object.assign({ buyPrice: null, seuil: 3 }, s));
-            ventes = d.ventes || [];
-            profil = Object.assign({ name: "", siret: "", address: "", email: "", phone: "", mention: "TVA non applicable, art. 293 B du CGI" }, d.profil || {});
-            compteur = Math.max(compteur, parseInt(d.compteur) || 0);
-            compteurAvoir = Math.max(compteurAvoir, parseInt(d.compteurAvoir) || 0);
-            panier = [];
-            if (d.config) { config = Object.assign({ sumupKey: "" }, d.config); saveConfig(); }
-            saveStocks(); saveVentes(); saveCompteur();
-            try { localStorage.setItem('prf_data', JSON.stringify(profil)); } catch(e){}
-            marquerSauvegarde();
-            renderAll();
-            showToast("✅ Sauvegarde restaurée");
-        });
+    askConfirm("Restaurer ?", "Sauvegarde du " + jour + " : " + d.ventes.length + " facture(s).\nLes données actuelles seront REMPLACÉES.", "Restaurer", "Annuler", (ok) => {
+        if (!ok) return;
+        stocks = (d.stocks || []).map(s => Object.assign({ buyPrice: null, seuil: 3 }, s));
+        ventes = d.ventes || [];
+        profil = Object.assign({ name: "", siret: "", address: "", email: "", phone: "", mention: "TVA non applicable, art. 293 B du CGI" }, d.profil || {});
+        compteur = Math.max(compteur, parseInt(d.compteur) || 0);
+        compteurAvoir = Math.max(compteurAvoir, parseInt(d.compteurAvoir) || 0);
+        panier = [];
+        if (d.config) { config = Object.assign({ sumupKey: "" }, d.config); saveConfig(); }
+        saveStocks(); saveVentes(); saveCompteur();
+        try { localStorage.setItem('prf_data', JSON.stringify(profil)); } catch(e){}
+        marquerSauvegarde(); renderAll(); showToast("✅ Sauvegarde restaurée");
+    });
 };
 function renderBackupStatus() {
     const el = document.getElementById('bak-status');
@@ -627,12 +539,50 @@ function renderBackupStatus() {
         return;
     }
     const depuis = ventes.filter(v => (v.dateTs || 0) > last).length;
-    el.textContent = "Dernière sauvegarde : " + new Date(last).toLocaleString('fr-FR') +
-        (depuis ? " — ⚠️ " + depuis + " facture(s) depuis" : " — à jour");
+    el.textContent = "Dernière sauvegarde : " + new Date(last).toLocaleString('fr-FR') + (depuis ? " — ⚠️ " + depuis + " facture(s) depuis" : " — à jour");
     el.className = "bak-status" + (depuis ? " alerte" : "");
 }
 
-// ---------- Moteur de Génération PDF avec QR Code 100% LOCAL ----------
+// ==========================================
+// GÉNÉRATION QR CODE EN SVG (100% fiable)
+// ==========================================
+function genererQRSvg(texte) {
+    // Si la librairie qrcode-generator n'est pas chargée, on retourne une chaîne vide
+    if (typeof qrcode === 'undefined') {
+        console.warn("Librairie QR non chargée");
+        return "";
+    }
+    try {
+        // typeNumber = 0 (auto), errorCorrectLevel = 'M'
+        const qr = qrcode(0, 'M');
+        qr.addData(texte);
+        qr.make();
+        
+        // Génère le SVG directement (méthode native de la librairie)
+        const cellSize = 4;
+        const margin = 2;
+        const moduleCount = qr.getModuleCount();
+        const size = moduleCount * cellSize + margin * 2;
+        
+        let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">`;
+        svg += `<rect width="${size}" height="${size}" fill="#ffffff"/>`;
+        
+        for (let row = 0; row < moduleCount; row++) {
+            for (let col = 0; col < moduleCount; col++) {
+                if (qr.isDark(row, col)) {
+                    svg += `<rect x="${col * cellSize + margin}" y="${row * cellSize + margin}" width="${cellSize}" height="${cellSize}" fill="#000000"/>`;
+                }
+            }
+        }
+        svg += `</svg>`;
+        return svg;
+    } catch (e) {
+        console.error("Erreur QR:", e);
+        return "";
+    }
+}
+
+// ---------- Génération Facture PDF ----------
 function buildFactureHtml(v) {
     const rows = v.items.map(i => {
         const ttc = i.price * i.qty;
@@ -647,39 +597,22 @@ function buildFactureHtml(v) {
         </tr>`;
     }).join('');
 
-    // GÉNÉRATION DU QR CODE 100% HORS LIGNE (Base64)
-    let qrBase64 = "";
-    try {
-        const qrData = `Facture ${v.id}\nDate: ${v.date}\nTotal: ${v.total.toFixed(2)} EUR\n${v.profil.name || 'Mon Entreprise'}`;
-        const qr = QRCodeGenerator.create(0, 'M', qrData);
-        const moduleCount = qr.getModuleCount();
-        const cellSize = 4;
-        const canvas = document.createElement('canvas');
-        canvas.width = moduleCount * cellSize;
-        canvas.height = moduleCount * cellSize;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#000000';
-        for (let r = 0; r < moduleCount; r++) {
-            for (let c = 0; c < moduleCount; c++) {
-                if (qr.isDark(r, c)) {
-                    ctx.fillRect(c * cellSize, r * cellSize, cellSize, cellSize);
-                }
-            }
-        }
-        qrBase64 = canvas.toDataURL('image/png');
-    } catch (e) {
-        console.error("Erreur génération QR Code local:", e);
-    }
+    // Génération du QR Code en SVG inline
+    const qrData = `Facture ${v.id}\nDate: ${v.date}\nTotal: ${v.total.toFixed(2)} EUR\n${v.profil.name || 'Mon Entreprise'}`;
+    const qrSvg = genererQRSvg(qrData);
+    
+    // Fallback si le QR n'a pas pu être généré
+    const qrHtml = qrSvg 
+        ? `<div style="display:inline-block;padding:8px;background:white;border:1px solid #e2e8f0;border-radius:4px;">${qrSvg}<div style="font-size:9px;color:#64748b;text-align:center;margin-top:4px;">Scan pour vérifier</div></div>`
+        : `<div style="padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;font-size:10px;color:#64748b;">QR Code<br>${esc(v.id)}</div>`;
 
     const mentionLegale = v.profil.mention ? esc(v.profil.mention) : "TVA non applicable, art. 293 B du CGI";
 
     return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
-        body{font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; padding:30px; font-size:13px; color:#1e293b; line-height:1.5;}
+        body{font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;padding:30px;font-size:13px;color:#1e293b;line-height:1.5;}
         .hdr{display:flex;justify-content:space-between;border-bottom:3px solid #2563eb;padding-bottom:15px;margin-bottom:20px}
         .hdr .right{text-align:right}
-        h1{font-size:24px;margin:0 0 5px 0; color:#1e293b}
+        h1{font-size:24px;margin:0 0 5px 0;color:#1e293b}
         h2{font-size:16px;margin:0;color:#64748b;font-weight:normal}
         table{width:100%;border-collapse:collapse;margin-top:20px}
         th{background:#f8fafc;padding:8px;text-align:left;font-size:12px;border-bottom:2px solid #cbd5e1;color:#475569}
@@ -687,9 +620,7 @@ function buildFactureHtml(v) {
         .tot div{padding:4px 0}
         .tot .ttc{font-weight:bold;font-size:18px;color:#166534;border-top:2px solid #cbd5e1;padding-top:8px;margin-top:8px}
         .footer{margin-top:40px;font-size:11px;color:#94a3b8;text-align:center;border-top:1px solid #e2e8f0;padding-top:15px}
-        .qr-section { margin-top: 30px; text-align: right; }
-        .qr-section img { border: 1px solid #e2e8f0; border-radius: 4px; padding: 4px; }
-        .qr-label { font-size: 10px; color: #64748b; margin-top: 4px; }
+        .qr-section{margin-top:30px;text-align:right}
     </style></head><body>
     <div class="hdr">
         <div>
@@ -703,7 +634,6 @@ function buildFactureHtml(v) {
             <div style="font-size:13px"><strong>Paiement :</strong> ${esc(v.payment)}</div>
         </div>
     </div>
-    
     <table>
         <thead><tr>
             <th style="width:40%">Désignation</th>
@@ -715,18 +645,14 @@ function buildFactureHtml(v) {
         </tr></thead>
         <tbody>${rows}</tbody>
     </table>
-    
     <div class="tot">
         <div>Total HT : ${fmt(v.ht)}</div>
         <div>Total TVA : ${fmt(v.tva)}</div>
         <div class="ttc">NET À PAYER TTC : ${fmt(v.total)}</div>
     </div>
-
     <div class="qr-section">
-        ${qrBase64 ? `<img src="${qrBase64}" alt="QR Code Facture" style="width:120px;height:120px;">` : ''}
-        <div class="qr-label">Scan pour vérifier l'authenticité</div>
+        ${qrHtml}
     </div>
-
     <div class="footer">
         ${mentionLegale}<br>
         Document généré électroniquement par Ma Compta Pro.
@@ -737,9 +663,7 @@ function buildFactureHtml(v) {
 function exportPdf(id) {
     const v = ventes.find(x => x.id === id);
     if (!v) { showToast("Facture introuvable"); return; }
-    
     const html = buildFactureHtml(v);
-    
     if (window.AndroidBridge && AndroidBridge.exportPdfAndShare) {
         AndroidBridge.exportPdfAndShare(html, "Facture_" + v.id + ".pdf");
     } else {
@@ -759,10 +683,7 @@ function fmtJour(iso) { return new Date(iso + 'T12:00:00').toLocaleDateString('f
 function plage(preset) {
     const now = new Date(), y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
     const iso = dt => jourLocal(dt.getTime());
-    const moisAvant = n => {
-        const t = new Date(y, m - n, 1), dernier = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
-        return new Date(t.getFullYear(), t.getMonth(), Math.min(d, dernier));
-    };
+    const moisAvant = n => { const t = new Date(y, m - n, 1), dernier = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); return new Date(t.getFullYear(), t.getMonth(), Math.min(d, dernier)); };
     switch (preset) {
         case 'yesterday': { const t = new Date(y, m, d - 1); return [iso(t), iso(t)]; }
         case 'week': return [iso(new Date(y, m, d - ((now.getDay() + 6) % 7))), iso(now)];
@@ -776,11 +697,7 @@ function plage(preset) {
 }
 function appliquerPreset() {
     const p = document.getElementById('bil-preset').value;
-    if (p !== 'custom') {
-        const r = plage(p);
-        document.getElementById('bil-from').value = r[0];
-        document.getElementById('bil-to').value = r[1];
-    }
+    if (p !== 'custom') { const r = plage(p); document.getElementById('bil-from').value = r[0]; document.getElementById('bil-to').value = r[1]; }
     renderBilanApercu();
 }
 function plagePerso() { document.getElementById('bil-preset').value = 'custom'; renderBilanApercu(); }
@@ -805,10 +722,7 @@ function calculerBilan(a, b) {
             const ttc = i.price * i.qty, ht = ttc / (1 + i.tva / 100);
             const t = parTaux[String(i.tva)] = parTaux[String(i.tva)] || { ht: 0, tva: 0 };
             t.ht += signe * ht; t.tva += signe * (ttc - ht);
-            if (i.buyPrice != null && !isNaN(i.buyPrice)) {
-                marge += signe * (ht - i.buyPrice * i.qty);
-                margeConnue += signe * ht;
-            }
+            if (i.buyPrice != null && !isNaN(i.buyPrice)) { marge += signe * (ht - i.buyPrice * i.qty); margeConnue += signe * ht; }
         });
     });
     return { L, tot, parMode, parTaux, parJour, marge, margeConnue, tauxMarge: margeConnue > 0 ? (marge / margeConnue) * 100 : 0 };
@@ -824,16 +738,12 @@ function renderBilanApercu() {
 function buildBilanHtml(a, b, detail) {
     const B = calculerBilan(a, b), unJour = a === b;
     const titre = unJour ? "Bilan de la journée" : "Bilan de période";
-    const periode = unJour ? new Date(a + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-                           : "du " + fmtJour(a) + " au " + fmtJour(b);
+    const periode = unJour ? new Date(a + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : "du " + fmtJour(a) + " au " + fmtJour(b);
     const modes = Object.keys(B.parMode).map(m => `<tr><td>${esc(m)}</td><td style="text-align:center">${B.parMode[m].n}</td><td style="text-align:right">${fmt(B.parMode[m].ttc)}</td></tr>`).join('');
     const taux = Object.keys(B.parTaux).sort((x, y) => parseFloat(x) - parseFloat(y)).map(k => `<tr><td>${esc(k)} %</td><td style="text-align:right">${fmt(B.parTaux[k].ht)}</td><td style="text-align:right">${fmt(B.parTaux[k].tva)}</td></tr>`).join('');
     const jours = unJour ? "" : `<h3>Par jour</h3><table><thead><tr><th>Date</th><th style="text-align:center">Factures</th><th style="text-align:right">Total TTC</th></tr></thead><tbody>${Object.keys(B.parJour).sort().map(k => `<tr><td>${esc(fmtJour(k))}</td><td style="text-align:center">${B.parJour[k].n}</td><td style="text-align:right">${fmt(B.parJour[k].ttc)}</td></tr>`).join('')}</tbody></table>`;
     const lignes = !detail ? "" : `<h3>Détail des factures</h3><table><thead><tr><th>N°</th><th>Date</th><th>Paiement</th><th style="text-align:right">TTC</th></tr></thead><tbody>${B.L.map(v => `<tr><td>${esc(v.id)}${v.avoir ? ' (avoir)' : ''}</td><td>${esc(new Date(v.dateTs).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</td><td>${esc(v.payment)}</td><td style="text-align:right">${fmt(v.total)}</td></tr>`).join('')}</tbody></table>`;
-    const margeBloc = B.margeConnue > 0 ? `<h3>Marge brute</h3><table><tbody>
-        <tr><td>CA HT connu</td><td style="text-align:right">${fmt(B.margeConnue)}</td></tr>
-        <tr><td>Marge brute</td><td style="text-align:right">${fmt(B.marge)}</td></tr>
-        <tr><td>Taux de marge</td><td style="text-align:right">${B.tauxMarge.toFixed(1).replace('.',',')} %</td></tr></tbody></table>` : "";
+    const margeBloc = B.margeConnue > 0 ? `<h3>Marge brute</h3><table><tbody><tr><td>CA HT connu</td><td style="text-align:right">${fmt(B.margeConnue)}</td></tr><tr><td>Marge brute</td><td style="text-align:right">${fmt(B.marge)}</td></tr><tr><td>Taux de marge</td><td style="text-align:right">${B.tauxMarge.toFixed(1).replace('.',',')} %</td></tr></tbody></table>` : "";
     return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
         body{font-family:sans-serif;padding:20px;font-size:12px;color:#1e293b}h1{font-size:20px;margin-bottom:4px}h3{font-size:13px;margin:18px 0 4px 0;color:#2563eb}
         .hdr{display:flex;justify-content:space-between;border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:10px}.hdr .right{text-align:right}
@@ -870,9 +780,7 @@ function buildCsvPeriode(a, b) {
     let csv = "Numéro;Date;Type;Mode paiement;Total HT;Total TVA;Total TTC;Articles;Réf SumUp\n";
     B.L.forEach(v => {
         const arts = (v.items || []).map(i => i.qty + "x " + i.name + " (" + fmt(i.price) + ")").join(" | ");
-        csv += [csvCell(v.id), csvCell(v.date), v.avoir ? "Avoir" : "Facture", csvCell(v.payment),
-            csvCell(v.ht.toFixed(2)), csvCell(v.tva.toFixed(2)), csvCell((v.avoir ? -v.total : v.total).toFixed(2)),
-            csvCell(arts), csvCell(v.sumup && v.sumup.tx ? v.sumup.tx : "")].join(";") + "\n";
+        csv += [csvCell(v.id), csvCell(v.date), v.avoir ? "Avoir" : "Facture", csvCell(v.payment), csvCell(v.ht.toFixed(2)), csvCell(v.tva.toFixed(2)), csvCell((v.avoir ? -v.total : v.total).toFixed(2)), csvCell(arts), csvCell(v.sumup && v.sumup.tx ? v.sumup.tx : "")].join(";") + "\n";
     });
     csv += "\nRécapitulatif par mode de paiement\nMode;Nombre;Total TTC\n";
     Object.keys(B.parMode).forEach(m => { csv += [csvCell(m), csvCell(B.parMode[m].n), csvCell(B.parMode[m].ttc.toFixed(2))].join(";") + "\n"; });
@@ -883,14 +791,11 @@ function buildCsvPeriode(a, b) {
     return csv;
 }
 function telechargerTexte(nom, contenu, mime) {
-    if (window.AndroidBridge && AndroidBridge.saveTextFile) {
-        AndroidBridge.saveTextFile(nom, contenu, mime || "text/csv");
-    } else {
+    if (window.AndroidBridge && AndroidBridge.saveTextFile) { AndroidBridge.saveTextFile(nom, contenu, mime || "text/csv"); }
+    else {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob(["\ufeff" + contenu], { type: (mime || "text/csv") + ";charset=utf-8" }));
-        a.download = nom;
-        a.click();
-        showToast("📊 Fichier téléchargé");
+        a.download = nom; a.click(); showToast("📊 Fichier téléchargé");
     }
 }
 function exportCsvPeriode() {
@@ -921,48 +826,28 @@ function renderTableauDeBord() {
     const moisPrec = statsDuMois(now.getFullYear(), now.getMonth() - 1);
     document.getElementById('kpi-ca-mois').textContent = fmt(moisCourant.ca);
     document.getElementById('kpi-tva-mois').textContent = fmt(moisCourant.tva);
-
     const deltaEl = document.getElementById('kpi-ca-delta');
     if (moisPrec.ca > 0) {
         const delta = ((moisCourant.ca - moisPrec.ca) / moisPrec.ca) * 100;
         deltaEl.textContent = fmtPct(delta) + " vs mois dernier";
         deltaEl.className = "kpi-delta " + (delta >= 0 ? "delta-up" : "delta-down");
-    } else {
-        deltaEl.textContent = "Pas de comparaison";
-        deltaEl.className = "kpi-delta";
-    }
-
+    } else { deltaEl.textContent = "Pas de comparaison"; deltaEl.className = "kpi-delta"; }
     const a = jourLocal(new Date(now.getFullYear(), now.getMonth(), 1).getTime());
     const b = jourLocal(Date.now());
     const B = calculerBilan(a, b);
     document.getElementById('kpi-marge-mois').textContent = fmt(B.marge);
     const tauxEl = document.getElementById('kpi-marge-taux');
-    if (B.margeConnue > 0) {
-        tauxEl.textContent = "Taux : " + B.tauxMarge.toFixed(1).replace('.',',') + " %";
-        tauxEl.className = "kpi-delta " + (B.tauxMarge >= 0 ? "delta-up" : "delta-down");
-    } else {
-        tauxEl.textContent = "Renseignez les prix d'achat";
-        tauxEl.className = "kpi-delta";
-    }
-
+    if (B.margeConnue > 0) { tauxEl.textContent = "Taux : " + B.tauxMarge.toFixed(1).replace('.',',') + " %"; tauxEl.className = "kpi-delta " + (B.tauxMarge >= 0 ? "delta-up" : "delta-down"); }
+    else { tauxEl.textContent = "Renseignez les prix d'achat"; tauxEl.className = "kpi-delta"; }
     document.getElementById('kpi-panier').textContent = moisCourant.nb > 0 ? fmt(moisCourant.ca / moisCourant.nb) : "0,00 €";
     document.getElementById('kpi-nb-factures').textContent = Math.abs(moisCourant.nb) + " facture(s) ce mois";
-
     const rap = document.getElementById('top-rapprochement');
     const modesCarte = Object.keys(B.parMode).filter(m => m.indexOf('Carte') === 0 || m === 'Apple Pay' || m === 'Google Pay');
-    rap.innerHTML = modesCarte.length ? modesCarte.map(m => {
-        const d = B.parMode[m];
-        return '<div class="item-row"><span><span class="badge blue">' + esc(m) + '</span></span><span><strong>' + fmt(d.ttc) + '</strong> <small style="color:#64748b">(' + d.n + ' tx)</small></span></div>';
-    }).join('') : '<div class="empty">Aucun paiement carte ce mois</div>';
-
+    rap.innerHTML = modesCarte.length ? modesCarte.map(m => { const d = B.parMode[m]; return '<div class="item-row"><span><span class="badge blue">' + esc(m) + '</span></span><span><strong>' + fmt(d.ttc) + '</strong> <small style="color:#64748b">(' + d.n + ' tx)</small></span></div>'; }).join('') : '<div class="empty">Aucun paiement carte ce mois</div>';
     const seuil = Date.now() - 30 * 24 * 60 * 60 * 1000;
     const arts = {};
     ventes.filter(v => !v.avoir && v.dateTs >= seuil).forEach(v => {
-        (v.items || []).forEach(i => {
-            const k = i.name;
-            if (!arts[k]) arts[k] = { qty: 0, ca: 0 };
-            arts[k].qty += i.qty; arts[k].ca += i.price * i.qty;
-        });
+        (v.items || []).forEach(i => { const k = i.name; if (!arts[k]) arts[k] = { qty: 0, ca: 0 }; arts[k].qty += i.qty; arts[k].ca += i.price * i.qty; });
     });
     const top = Object.keys(arts).sort((x, y) => arts[y].qty - arts[x].qty).slice(0, 5);
     const topEl = document.getElementById('top-articles');
@@ -987,68 +872,34 @@ function renderAlertes() {
 function renderPanier() {
     const lp = document.getElementById('liste-panier');
     document.getElementById('btn-vider-panier').style.display = panier.length > 0 ? 'block' : 'none';
-    lp.innerHTML = panier.length ? panier.map((i, idx) => `
-        <div class="item-row">
-            <span>${esc(i.name)} <small>x${i.qty} — TVA ${i.tva}%</small></span>
-            <span>${fmt(i.total)} <button class="btn-danger btn-mini" onclick="removePanier(${idx})">✕</button></span>
-        </div>`).join('') : '<div class="empty">Panier vide</div>';
-    
+    lp.innerHTML = panier.length ? panier.map((i, idx) => `<div class="item-row"><span>${esc(i.name)} <small>x${i.qty} — TVA ${i.tva}%</small></span><span>${fmt(i.total)} <button class="btn-danger btn-mini" onclick="removePanier(${idx})">✕</button></span></div>`).join('') : '<div class="empty">Panier vide</div>';
     const tp = computeTotaux(panier);
     document.getElementById('tot-ht').textContent = fmt(tp.ht);
     document.getElementById('tot-tva').textContent = fmt(tp.tva);
     document.getElementById('tot-ttc').textContent = fmt(tp.ttc);
 }
-
 function renderStock() {
     const ls = document.getElementById('liste-stock');
     const filtered = stocks.filter(p => p.name.toLowerCase().includes(stockSearch.toLowerCase()));
-    if (filtered.length === 0) {
-        ls.innerHTML = '<div class="empty">Aucun article trouvé</div>';
-        return;
-    }
+    if (filtered.length === 0) { ls.innerHTML = '<div class="empty">Aucun article trouvé</div>'; return; }
     ls.innerHTML = filtered.map(p => {
         const enAlerte = p.qty <= (p.seuil != null ? p.seuil : 3);
         const margeTxt = p.buyPrice != null ? ' — marge ' + fmt(p.price - p.buyPrice * (1 + p.tva / 100)) : '';
-        return `<div class="item-row">
-            <span>${esc(p.name)} <small>${fmt(p.price)} — TVA ${p.tva}%${margeTxt}</small></span>
-            <span>Stock : <strong style="${enAlerte ? 'color:#dc2626' : ''}">${p.qty}</strong>
-                <button class="btn-gray btn-mini" onclick="modifierSeuil('${esc(p.id)}')">⚙️</button>
-                <button class="btn-danger btn-mini" onclick="supprimerStock('${esc(p.id)}')">✕</button>
-            </span>
-        </div>`;
+        return `<div class="item-row"><span>${esc(p.name)} <small>${fmt(p.price)} — TVA ${p.tva}%${margeTxt}</small></span><span>Stock : <strong style="${enAlerte ? 'color:#dc2626' : ''}">${p.qty}</strong><button class="btn-gray btn-mini" onclick="modifierSeuil('${esc(p.id)}')">⚙️</button><button class="btn-danger btn-mini" onclick="supprimerStock('${esc(p.id)}')">✕</button></span></div>`;
     }).join('');
 }
-
 function renderHistorique() {
     const lh = document.getElementById('liste-historique');
     if (ventes.length === 0) { lh.innerHTML = '<div class="empty">Aucune facture</div>'; return; }
-    
-    const filtered = ventes.filter(v => 
-        v.id.toLowerCase().includes(historySearch.toLowerCase()) || 
-        v.payment.toLowerCase().includes(historySearch.toLowerCase()) ||
-        (v.items && v.items.some(i => i.name.toLowerCase().includes(historySearch.toLowerCase())))
-    ).reverse().slice(0, 50);
-
+    const filtered = ventes.filter(v => v.id.toLowerCase().includes(historySearch.toLowerCase()) || v.payment.toLowerCase().includes(historySearch.toLowerCase()) || (v.items && v.items.some(i => i.name.toLowerCase().includes(historySearch.toLowerCase())))).reverse().slice(0, 50);
     let html = filtered.map(v => {
         const badge = v.avoir ? '<span class="avoir-tag">AVOIR</span>' : (v.annulee ? '<span class="avoir-tag">ANNULÉE</span>' : '');
         const btnAvoir = (!v.avoir && !v.annulee) ? `<button class="btn-orange btn-mini" onclick="creerAvoir('${esc(v.id)}')">↩️</button>` : '';
-        return `<div class="item-row ${v.annulee ? 'vente-avoir' : ''}">
-            <span><strong>${esc(v.id)}</strong> ${badge}<br>
-                <small>${esc(v.date)} — ${esc(v.payment)}<br>
-                HT ${fmt(v.ht)} / TVA ${fmt(v.tva)}${v.avoir && v.refVente ? '<br>Sur ' + esc(v.refVente) : ''}</small></span>
-            <span style="text-align:right">
-                <strong>${v.avoir ? '-' : ''}${fmt(v.total)}</strong><br>
-                <button class="btn-dark btn-mini" onclick="exportPdf('${esc(v.id)}')">📄</button>${btnAvoir}
-            </span>
-        </div>`;
+        return `<div class="item-row ${v.annulee ? 'vente-avoir' : ''}"><span><strong>${esc(v.id)}</strong> ${badge}<br><small>${esc(v.date)} — ${esc(v.payment)}<br>HT ${fmt(v.ht)} / TVA ${fmt(v.tva)}${v.avoir && v.refVente ? '<br>Sur ' + esc(v.refVente) : ''}</small></span><span style="text-align:right"><strong>${v.avoir ? '-' : ''}${fmt(v.total)}</strong><br><button class="btn-dark btn-mini" onclick="exportPdf('${esc(v.id)}')">📄</button>${btnAvoir}</span></div>`;
     }).join('');
-
-    if (ventes.length > 50) {
-        html += `<div class="empty" style="margin-top:10px;">... et ${ventes.length - 50} autres. Utilisez l'export CSV pour tout voir.</div>`;
-    }
+    if (ventes.length > 50) html += `<div class="empty" style="margin-top:10px;">... et ${ventes.length - 50} autres. Utilisez l'export CSV pour tout voir.</div>`;
     lh.innerHTML = html;
 }
-
 function renderAll() {
     document.getElementById('ent-name').value = profil.name || "";
     document.getElementById('ent-siret').value = profil.siret || "";
@@ -1057,42 +908,27 @@ function renderAll() {
     document.getElementById('ent-phone').value = profil.phone || "";
     document.getElementById('ent-mention').value = profil.mention || "TVA non applicable, art. 293 B du CGI";
     document.getElementById('cfg-sumup').value = config.sumupKey || "";
-
     const today = new Date().toLocaleDateString('fr-FR');
     const ca = ventes.filter(v => !v.avoir && (v.dateTs ? new Date(v.dateTs).toLocaleDateString('fr-FR') === today : (v.date && v.date.startsWith(today)))).reduce((s, v) => s + v.total, 0);
     document.getElementById('txt-ca').textContent = fmt(ca);
-
-    renderTableauDeBord();
-    renderBilanApercu();
-    renderStock();
-    renderPanier();
-    renderHistorique();
-    renderAlertes();
-    renderBackupStatus();
-    renderPending();
-    
+    renderTableauDeBord(); renderBilanApercu(); renderStock(); renderPanier(); renderHistorique(); renderAlertes(); renderBackupStatus(); renderPending();
     const sel = document.getElementById('sel-product');
     const prev = sel.value;
-    if (stocks.length === 0) {
-        sel.innerHTML = '<option value="">— Aucun article en stock —</option>';
-    } else {
+    if (stocks.length === 0) { sel.innerHTML = '<option value="">— Aucun article en stock —</option>'; }
+    else {
         sel.innerHTML = stocks.map(p => `<option value="${esc(p.id)}">${esc(p.name)} — ${fmt(p.price)} (x${p.qty})</option>`).join('');
         if (prev && stocks.some(p => p.id === prev)) sel.value = prev;
         if (!isLibre && !document.getElementById('inp-price').value) selectProd();
     }
 }
-
 function resetAll() {
     askConfirm("Réinitialiser ?", "Supprimer TOUTES les données ? Action irréversible.", "Oui, supprimer", "Annuler", (ok) => {
         if (!ok) return;
         askConfirm("Confirmation finale", "Vraiment sûr ? Faites une sauvegarde avant.", "Confirmer", "Annuler", (ok2) => {
             if (!ok2) return;
             stocks = []; ventes = []; panier = []; profil = { name: "", siret: "", address: "", email: "", phone: "", mention: "TVA non applicable, art. 293 B du CGI" };
-            try {
-                ['stk_data','vnt_data','prf_data','sumup_pending'].forEach(k => localStorage.removeItem(k));
-            } catch(e){}
-            renderAll();
-            showToast("Données effacées");
+            try { ['stk_data','vnt_data','prf_data','sumup_pending'].forEach(k => localStorage.removeItem(k)); } catch(e){}
+            renderAll(); showToast("Données effacées");
         });
     });
 }
@@ -1106,6 +942,15 @@ if (window.AndroidBridge && AndroidBridge.consumeSumupResult) {
     const q = AndroidBridge.consumeSumupResult();
     if (q) traiterRetourSumup(q);
 }
+
+// Diagnostic : vérifier si la librairie QR est bien chargée
+window.addEventListener('load', () => {
+    if (typeof qrcode === 'undefined') {
+        console.warn("⚠️ Librairie QR non chargée - vérifiez la connexion internet au premier lancement");
+    } else {
+        console.log("✅ Librairie QR chargée avec succès");
+    }
+});
 </script>
 </body>
 </html>
