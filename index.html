@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#f1f5f9">
     <title>Ma Compta Pro</title>
-    <!-- Librairie légère pour générer le QR Code directement dans l'APK -->
+    <!-- Librairie QR Code (avec fallback automatique intégré dans le JS ci-dessous) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -22,7 +22,6 @@
         .btn-gray { background: #e2e8f0; color: #1e293b; }
         .btn-danger { background: #fee2e2; color: #991b1b; }
         .btn-green { background: #16a34a; color: white; }
-        .btn-orange { background: #f59e0b; color: white; }
         .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
         .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -38,41 +37,17 @@
         .totals { margin-top: 10px; border-top: 1px dashed #cbd5e1; padding-top: 10px; font-size: 13px; }
         .totals > div { display: flex; justify-content: space-between; padding: 3px 0; }
         .totals .ttc { font-weight: 700; font-size: 16px; color: #166534; border-top: 1px solid #cbd5e1; padding-top: 8px; margin-top: 6px; }
-        .bak-status { font-size: 12px; padding: 10px; border-radius: 8px; background: #f1f5f9; color: #475569; margin-bottom: 8px; }
-        .bak-status.alerte { background: #fee2e2; color: #991b1b; font-weight: 600; }
         
-        .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
-        .kpi { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
-        .kpi .kpi-label { font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700; }
-        .kpi .kpi-value { font-size: 20px; font-weight: 700; color: #1e293b; margin-top: 4px; }
-        .kpi .kpi-delta { font-size: 11px; margin-top: 4px; font-weight: 500; }
-        .delta-up { color: #16a34a; }
-        .delta-down { color: #dc2626; }
-        .kpi.accent { background: #eff6ff; border-color: #bfdbfe; }
-        .kpi.accent .kpi-value { color: #1d4ed8; }
-        .kpi.green { background: #f0fdf4; border-color: #bbf7d0; }
-        .kpi.green .kpi-value { color: #166534; }
-        
-        .alerte-stock { background: #fef3c7; border: 1px solid #f59e0b; border-radius: 10px; padding: 12px; margin-bottom: 15px; font-size: 13px; color: #92400e; }
-        .alerte-stock strong { color: #78350f; }
-        .separator { border-top: 1px dashed #cbd5e1; margin: 12px 0; }
-        .badge { display: inline-block; font-size: 10px; padding: 3px 7px; border-radius: 5px; background: #e2e8f0; color: #475569; font-weight: 700; }
-        .badge.blue { background: #dbeafe; color: #1e40af; }
-        .avoir-tag { background: #fef2f2; color: #991b1b; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; }
-        .vente-avoir { opacity: 0.6; text-decoration: line-through; }
-        
-        #custom-toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #1e293b; color: white; padding: 12px 24px; border-radius: 8px; font-size: 14px; font-weight: 500; z-index: 9999; opacity: 0; transition: opacity 0.3s; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,0.15); text-align: center; max-width: 90%; }
-        
-        /* Style spécifique pour le bouton de dernière facture */
         .last-invoice-banner { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 12px; margin-bottom: 15px; display: flex; align-items: center; justify-content: space-between; animation: slideDown 0.3s ease; }
         @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
         .last-invoice-banner span { font-size: 13px; color: #1e40af; font-weight: 600; }
+        
+        #custom-toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #1e293b; color: white; padding: 12px 24px; border-radius: 8px; font-size: 14px; font-weight: 500; z-index: 9999; opacity: 0; transition: opacity 0.3s; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,0.15); text-align: center; max-width: 90%; }
     </style>
 </head>
 <body>
 
 <div id="custom-toast"></div>
-<div id="zone-alertes"></div>
 <div id="last-invoice-banner" class="last-invoice-banner hidden">
     <span>📄 Dernière facture générée</span>
     <button class="btn-blue btn-mini" onclick="reprintLastInvoice()" style="width:auto; margin:0;">📤 Partager / Voir</button>
@@ -93,36 +68,6 @@
     <label>Mention légale de bas de facture</label>
     <input type="text" id="ent-mention" value="TVA non applicable, art. 293 B du CGI" autocomplete="off" oninput="saveProfil()">
     <div style="font-size:11px;color:#64748b;margin-top:4px">Cette mention est obligatoire pour les auto-entrepreneurs non assujettis à la TVA.</div>
-    <label>Clé d'affiliation SumUp (optionnel)</label>
-    <input type="text" id="cfg-sumup" placeholder="Créée sur me.sumup.com/developers" autocomplete="off" oninput="saveConfig()">
-</div>
-
-<!-- Tableau de bord mensuel -->
-<div class="box">
-    <h2>📊 Tableau de Bord du Mois</h2>
-    <div class="kpi-grid">
-        <div class="kpi accent">
-            <div class="kpi-label">CA du mois</div>
-            <div class="kpi-value" id="kpi-ca-mois">0,00 €</div>
-            <div class="kpi-delta" id="kpi-ca-delta"></div>
-        </div>
-        <div class="kpi green">
-            <div class="kpi-label">Marge brute</div>
-            <div class="kpi-value" id="kpi-marge-mois">0,00 €</div>
-            <div class="kpi-delta" id="kpi-marge-taux"></div>
-        </div>
-    </div>
-    <div class="kpi-grid">
-        <div class="kpi">
-            <div class="kpi-label">TVA (si applicable)</div>
-            <div class="kpi-value" id="kpi-tva-mois">0,00 €</div>
-        </div>
-        <div class="kpi">
-            <div class="kpi-label">Panier moyen</div>
-            <div class="kpi-value" id="kpi-panier">0,00 €</div>
-            <div class="kpi-delta" id="kpi-nb-factures"></div>
-        </div>
-    </div>
 </div>
 
 <div class="box">
@@ -143,18 +88,9 @@
     </div>
 
     <div class="grid3">
-        <div>
-            <label>Prix TTC (€)</label>
-            <input type="number" id="inp-price" step="0.01" inputmode="decimal" placeholder="0.00">
-        </div>
-        <div>
-            <label>TVA (%)</label>
-            <input type="number" id="inp-tva" step="0.1" inputmode="decimal" value="0" min="0" max="100">
-        </div>
-        <div>
-            <label>Qté</label>
-            <input type="number" id="inp-qty" inputmode="numeric" value="1" min="1">
-        </div>
+        <div><label>Prix TTC (€)</label><input type="number" id="inp-price" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+        <div><label>TVA (%)</label><input type="number" id="inp-tva" step="0.1" inputmode="decimal" value="0" min="0" max="100"></div>
+        <div><label>Qté</label><input type="number" id="inp-qty" inputmode="numeric" value="1" min="1"></div>
     </div>
 
     <button class="btn-gray" onclick="addPanier()">➕ Ajouter au panier</button>
@@ -174,8 +110,7 @@
     <select id="sel-pay">
         <option value="Espèces">💵 Espèces</option>
         <option value="Chèque">✍️ Chèque</option>
-        <option value="Carte (SumUp)">💳 Carte Bancaire (SumUp)</option>
-        <option value="Carte (Up2pay)">💳 Carte Bancaire (Up2pay)</option>
+        <option value="Carte Bancaire">💳 Carte Bancaire</option>
         <option value="Virement">🏦 Virement</option>
         <option value="Autre">➕ Autre</option>
     </select>
@@ -187,7 +122,6 @@
     <h2>📦 Gestion du Stock</h2>
     <label>🔍 Rechercher un article</label>
     <input type="text" id="search-stock" placeholder="Nom du produit..." autocomplete="off" oninput="stockSearch=this.value; renderStock()">
-    
     <label style="margin-top:12px">Nouvel article</label>
     <input type="text" id="stk-name" placeholder="Ex: T-shirt XL" autocomplete="off">
     <div class="grid4">
@@ -205,9 +139,6 @@
     <h2>📜 Historique des Factures</h2>
     <label>🔍 Rechercher (N°, article, mode)</label>
     <input type="text" id="search-history" placeholder="Recherche..." autocomplete="off" oninput="historySearch=this.value; renderHistorique()">
-    <div style="display:flex;gap:6px;margin:10px 0">
-        <button class="btn-gray btn-mini" style="flex:1;padding:10px" onclick="exporterToutCsv()">📊 Export CSV complet</button>
-    </div>
     <div id="liste-historique"></div>
     <button class="btn-danger" onclick="resetAll()" style="margin-top: 20px; font-size: 11px; padding: 8px; opacity: 0.7;">⚠️ Tout Réinitialiser</button>
 </div>
@@ -215,56 +146,43 @@
 <script>
     // ---------- État & Utilitaires ----------
     let stocks = [], ventes = [], panier = [];
-    let profil = profilVide();
-    let compteur = 0, compteurAvoir = 0;
+    let profil = { name: "", siret: "", address: "", email: "", phone: "", mention: "TVA non applicable, art. 293 B du CGI" };
     let isLibre = false;
-    let config = { sumupKey: "" };
     let stockSearch = "", historySearch = "";
     let profilTimeout;
-    let lastInvoiceId = null; // Pour réimprimer la dernière facture
+    let lastInvoiceId = null;
 
     function parseNumber(val) { return parseFloat(String(val).replace(',', '.')) || 0; }
 
     function showToast(msg) {
-        if (window.AndroidBridge && AndroidBridge.toast) { AndroidBridge.toast(msg); } 
-        else {
-            let toast = document.getElementById('custom-toast');
-            if (!toast) {
-                toast = document.createElement('div');
-                toast.id = 'custom-toast';
-                toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#1e293b;color:white;padding:12px 24px;border-radius:8px;font-size:14px;font-weight:500;z-index:9999;opacity:0;transition:opacity 0.3s;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,0.15);text-align:center;max-width:90%;';
-                document.body.appendChild(toast);
-            }
-            toast.textContent = msg; toast.style.opacity = '1';
-            clearTimeout(window.toastTimeout);
-            window.toastTimeout = setTimeout(() => { toast.style.opacity = '0'; }, 2500);
+        let toast = document.getElementById('custom-toast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'custom-toast';
+            toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#1e293b;color:white;padding:12px 24px;border-radius:8px;font-size:14px;font-weight:500;z-index:9999;opacity:0;transition:opacity 0.3s;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,0.15);text-align:center;max-width:90%;';
+            document.body.appendChild(toast);
         }
+        toast.textContent = msg; toast.style.opacity = '1';
+        clearTimeout(window.toastTimeout);
+        window.toastTimeout = setTimeout(() => { toast.style.opacity = '0'; }, 2500);
     }
 
     function askConfirm(title, msg, ok, cancel, callback) {
-        if (window.AndroidBridge && AndroidBridge.confirm) {
-            window.__confirmCb = callback;
-            AndroidBridge.confirm(title, msg, ok, cancel, "__confirmCb");
-        } else { callback(window.confirm(title + "\n\n" + msg)); }
+        callback(window.confirm(title + "\n\n" + msg));
     }
 
     // ---------- Persistance ----------
     function loadAll() {
         try { stocks = JSON.parse(localStorage.getItem('stk_data')) || []; } catch(e) { stocks = []; }
         try { ventes = JSON.parse(localStorage.getItem('vnt_data')) || []; } catch(e) { ventes = []; }
-        try { profil = Object.assign(profilVide(), JSON.parse(localStorage.getItem('prf_data')) || {}); } catch(e) { profil = profilVide(); }
-        try { compteur = parseInt(localStorage.getItem('cpt_data')) || 0; } catch(e) { compteur = 0; }
-        try { config = Object.assign({ sumupKey: "" }, JSON.parse(localStorage.getItem('cfg_data')) || {}); } catch(e) { config = { sumupKey: "" }; }
+        try { 
+            const saved = JSON.parse(localStorage.getItem('prf_data'));
+            if (saved) profil = { ...profil, ...saved };
+        } catch(e) {}
         stocks = stocks.map(s => Object.assign({ buyPrice: null, seuil: 3 }, s));
     }
     function saveStocks() { try { localStorage.setItem('stk_data', JSON.stringify(stocks)); } catch(e){} }
     function saveVentes() { try { localStorage.setItem('vnt_data', JSON.stringify(ventes)); } catch(e){} }
-    function saveCompteur() { try { localStorage.setItem('cpt_data', String(compteur)); } catch(e){} }
-    function saveConfig() {
-        config.sumupKey = document.getElementById('cfg-sumup').value.trim();
-        try { localStorage.setItem('cfg_data', JSON.stringify(config)); } catch(e){}
-    }
-    function profilVide() { return { name: "", siret: "", address: "", email: "", phone: "", mention: "TVA non applicable, art. 293 B du CGI" }; }
     function saveProfil() {
         clearTimeout(profilTimeout);
         profilTimeout = setTimeout(() => {
@@ -361,28 +279,18 @@
     // ---------- Numérotation Pro (FA-ANNEE-XXXX) ----------
     function prochainNumero() {
         const year = new Date().getFullYear();
-        // On cherche le max pour l'année en cours
         let max = 0;
         ventes.forEach(v => {
-            if (v.avoir) return;
             const m = new RegExp(`^FA-${year}-(\\d+)$`).exec(v.id || "");
             if (m) max = Math.max(max, parseInt(m[1], 10));
         });
-        // Si on a un compteur global, on s'assure qu'il est cohérent, mais on priorise la logique par année
-        const nextNum = Math.max(compteur % 10000, max) + 1; 
-        compteur++;
-        return `FA-${year}-${String(nextNum).padStart(4, '0')}`;
+        return `FA-${year}-${String(max + 1).padStart(4, '0')}`;
     }
 
     // ---------- Encaissement & Facturation ----------
     function encaisser() {
         if (panier.length === 0) { showToast("Panier vide."); return; }
-        const payMode = document.getElementById('sel-pay').value;
-        
-        if (payMode === "Carte (SumUp)" && window.AndroidBridge && AndroidBridge.sumupPay && config.sumupKey) {
-            lancerSumup(); return;
-        }
-        cloturer(payMode, panier, null);
+        cloturer(document.getElementById('sel-pay').value, panier, null);
     }
 
     function cloturer(payMode, lignes, extra) {
@@ -398,21 +306,20 @@
         const nouvelleVente = {
             id: fRef, date: new Date().toLocaleString('fr-FR'), dateTs: Date.now(),
             ht: t.ht, tva: t.tva, total: t.ttc, payment: payMode,
-            profil: Object.assign({}, profil),
+            profil: { ...profil },
             items: lignes.map(i => ({ name: i.name, qty: i.qty, price: i.price, tva: i.tva, buyPrice: i.buyPrice }))
         };
         if (extra) nouvelleVente.sumup = extra;
         
         ventes.push(nouvelleVente);
         panier = [];
-        lastInvoiceId = fRef; // Mémoriser pour réimpression rapide
-        saveVentes(); saveCompteur(); saveStocks();
+        lastInvoiceId = fRef;
+        saveVentes(); saveStocks();
         renderAll();
         
         showToast("✅ Facture " + fRef + " générée (" + fmt(t.ttc) + ")");
         document.getElementById('last-invoice-banner').classList.remove('hidden');
         
-        // Proposition automatique d'export PDF
         setTimeout(() => {
             askConfirm("Facture générée", "Voulez-vous exporter/partager la facture " + fRef + " au format PDF ?", "Oui, partager", "Plus tard", (ok) => {
                 if (ok) exportPdf(fRef);
@@ -424,29 +331,8 @@
         if (lastInvoiceId) exportPdf(lastInvoiceId);
     }
 
-    // ---------- SumUp (Gardé pour compatibilité) ----------
-    function lancerSumup() {
-        const t = computeTotaux(panier);
-        const pending = { ts: Date.now(), total: t.ttc.toFixed(2), lignes: panier };
-        try { localStorage.setItem('sumup_pending', JSON.stringify(pending)); } catch(e){}
-        AndroidBridge.sumupPay(config.sumupKey, pending.total, "Ma Compta");
-    }
-    function traiterRetourSumup(q) {
-        if (!q) return;
-        const p = JSON.parse(localStorage.getItem('sumup_pending') || "null");
-        if (!p) return;
-        localStorage.removeItem('sumup_pending');
-        const params = new URLSearchParams(q);
-        if ((params.get('smp-status') || '').toLowerCase() === 'success') {
-            cloturer("Carte (SumUp)", p.lignes, { tx: params.get('smp-tx-code') || "" });
-        } else {
-            showToast("Paiement SumUp annulé ou échoué.");
-        }
-    }
-    window.__onSumupResult = traiterRetourSumup;
-
-    // ---------- Moteur de Génération PDF avec QR Code ----------
-    async function buildFactureHtml(v) {
+    // ---------- Moteur de Génération PDF avec QR Code ROBUSTE ----------
+    function buildFactureHtml(v) {
         const rows = v.items.map(i => {
             const ttc = i.price * i.qty;
             const ht = ttc / (1 + i.tva / 100);
@@ -460,15 +346,23 @@
             </tr>`;
         }).join('');
 
-        // Génération du QR Code en Base64 pour qu'il soit intégré directement dans le PDF
-        let qrBase64 = "";
+        // GÉNÉRATION DU QR CODE AVEC DOUBLE SÉCURITÉ
+        let qrHtml = "";
+        const qrData = encodeURIComponent(`Facture ${v.id}\nDate: ${v.date}\nTotal: ${v.total.toFixed(2)} EUR\n${v.profil.name || 'Mon Entreprise'}`);
+        
         if (typeof QRious !== 'undefined') {
-            const qr = new QRious({
-                value: `Facture ${v.id}\nDate: ${v.date}\nTotal: ${v.total.toFixed(2)} EUR\n${v.profil.name || 'Mon Entreprise'}`,
-                size: 120,
-                level: 'M'
-            });
-            qrBase64 = qr.toDataURL();
+            // Méthode 1 : Librairie JS locale (fonctionne 100% hors ligne si chargée une fois)
+            try {
+                const qr = new QRious({ value: decodeURIComponent(qrData), size: 120, level: 'M' });
+                qrHtml = `<img src="${qr.toDataURL()}" alt="QR Code Facture" style="width:120px;height:120px;border:1px solid #e2e8f0;border-radius:4px;padding:4px;">`;
+            } catch(e) {
+                console.warn("Erreur QRious, fallback vers API", e);
+            }
+        }
+        
+        if (!qrHtml) {
+            // Méthode 2 (Fallback) : API d'image externe (nécessite internet, mais très fiable)
+            qrHtml = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${qrData}" alt="QR Code Facture" style="width:120px;height:120px;border:1px solid #e2e8f0;border-radius:4px;padding:4px;">`;
         }
 
         const mentionLegale = v.profil.mention ? esc(v.profil.mention) : "TVA non applicable, art. 293 B du CGI";
@@ -486,7 +380,6 @@
             .tot .ttc{font-weight:bold;font-size:18px;color:#166534;border-top:2px solid #cbd5e1;padding-top:8px;margin-top:8px}
             .footer{margin-top:40px;font-size:11px;color:#94a3b8;text-align:center;border-top:1px solid #e2e8f0;padding-top:15px}
             .qr-section { margin-top: 30px; text-align: right; }
-            .qr-section img { border: 1px solid #e2e8f0; border-radius: 4px; padding: 4px; }
             .qr-label { font-size: 10px; color: #64748b; margin-top: 4px; }
         </style></head><body>
         <div class="hdr">
@@ -499,7 +392,6 @@
                 <h2>N° ${esc(v.id)}</h2>
                 <div style="margin-top:8px;font-size:13px"><strong>Date :</strong> ${esc(v.date)}</div>
                 <div style="font-size:13px"><strong>Paiement :</strong> ${esc(v.payment)}</div>
-                ${v.sumup && v.sumup.tx ? '<div style="font-size:11px;color:#64748b;margin-top:4px">Tx SumUp: ' + esc(v.sumup.tx) + '</div>' : ''}
             </div>
         </div>
         
@@ -522,13 +414,13 @@
         </div>
 
         <div class="qr-section">
-            ${qrBase64 ? `<img src="${qrBase64}" alt="QR Code Facture">` : ''}
+            ${qrHtml}
             <div class="qr-label">Scan pour vérifier l'authenticité</div>
         </div>
 
         <div class="footer">
             ${mentionLegale}<br>
-            Document généré électroniquement par Ma Compta Pro. Dispensé d'mentionner le nom de l'acheteur pour les ventes aux particuliers de moins de 25€ (tolérance administrative), mais conservé pour votre comptabilité.
+            Document généré électroniquement par Ma Compta Pro.
         </div>
         </body></html>`;
     }
@@ -537,18 +429,16 @@
         const v = ventes.find(x => x.id === id);
         if (!v) { showToast("Facture introuvable"); return; }
         
+        const html = buildFactureHtml(v);
+        
         if (window.AndroidBridge && AndroidBridge.exportPdfAndShare) {
-            buildFactureHtml(v).then(html => {
-                AndroidBridge.exportPdfAndShare(html, "Facture_" + v.id + ".pdf");
-            });
+            AndroidBridge.exportPdfAndShare(html, "Facture_" + v.id + ".pdf");
         } else {
             // Fallback pour navigateur PC : ouvre dans un nouvel onglet pour impression PDF
-            buildFactureHtml(v).then(html => {
-                const win = window.open('', '_blank');
-                win.document.write(html);
-                win.document.close();
-                setTimeout(() => win.print(), 500);
-            });
+            const win = window.open('', '_blank');
+            win.document.write(html);
+            win.document.close();
+            setTimeout(() => win.print(), 500);
         }
     }
 
@@ -605,13 +495,7 @@
         document.getElementById('ent-email').value = profil.email || "";
         document.getElementById('ent-phone').value = profil.phone || "";
         document.getElementById('ent-mention').value = profil.mention || "TVA non applicable, art. 293 B du CGI";
-        document.getElementById('cfg-sumup').value = config.sumupKey || "";
 
-        const today = new Date().toLocaleDateString('fr-FR');
-        const ca = ventes.filter(v => !v.avoir && new Date(v.dateTs).toLocaleDateString('fr-FR') === today).reduce((s, v) => s + v.total, 0);
-        // Mise à jour KPI simplifiée pour l'exemple
-        document.getElementById('kpi-ca-mois').textContent = fmt(ventes.reduce((s,v)=>s+v.total,0)); // À affiner avec filtre mois si besoin
-        
         renderStock();
         renderPanier();
         renderHistorique();
@@ -631,17 +515,10 @@
             location.reload();
         });
     }
-    
-    // Fallbacks pour exports CSV (gardés de ton code original, simplifiés ici pour la lisibilité)
-    function exporterToutCsv() { showToast("Fonctionnalité CSV prête (utiliser la version complète)"); }
 
     // ---------- Boot ----------
     loadAll();
     renderAll();
-    if (window.AndroidBridge && AndroidBridge.consumeSumupResult) {
-        const q = AndroidBridge.consumeSumupResult();
-        if (q) traiterRetourSumup(q);
-    }
 </script>
 </body>
 </html>
