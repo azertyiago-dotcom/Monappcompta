@@ -57,6 +57,10 @@
         .avoir-tag { background: #fef2f2; color: #991b1b; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; }
         .vente-avoir { opacity: 0.6; text-decoration: line-through; }
         #custom-toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #1e293b; color: white; padding: 12px 24px; border-radius: 8px; font-size: 14px; font-weight: 500; z-index: 9999; opacity: 0; transition: opacity 0.3s; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,0.15); text-align: center; max-width: 90%; }
+        .payment-line { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+        .payment-line select { flex: 1; margin-bottom: 0; }
+        .payment-line input { flex: 1; margin-bottom: 0; }
+        .payment-line button { width: auto; margin: 0; }
     </style>
 </head>
 <body>
@@ -168,15 +172,12 @@
             <div class="ttc"><span>TOTAL TTC</span><span id="tot-ttc">0,00 €</span></div>
         </div>
     </div>
-    <label style="margin-top:12px">Mode de paiement</label>
-    <select id="sel-pay">
-        <option value="Espèces">💵 Espèces</option>
-        <option value="Chèque">✍️ Chèque</option>
-        <option value="Carte (SumUp)">💳 Carte Bancaire (SumUp)</option>
-        <option value="Carte (Up2pay)">💳 Carte Bancaire (Up2pay)</option>
-        <option value="Virement">🏦 Virement</option>
-        <option value="Autre">➕ Autre</option>
-    </select>
+    
+    <label style="margin-top:12px">Paiements (plusieurs modes possibles)</label>
+    <div id="payment-lines"></div>
+    <button class="btn-gray btn-mini" onclick="addPaymentLine()" style="margin-top:8px">➕ Ajouter un mode de paiement</button>
+    <div id="payment-total" style="margin-top:8px;font-size:13px;font-weight:600;"></div>
+    
     <button class="btn-blue" onclick="encaisser()" style="font-size:16px;padding:14px;margin-top:15px">🔒 Encaisser et Générer la Facture</button>
 </div>
 
@@ -221,6 +222,7 @@ let isLibre = false;
 let config = { sumupKey: "" };
 let stockSearch = "", historySearch = "";
 let profilTimeout;
+let paymentLines = [{ mode: "Espèces", amount: 0, ref: "" }];
 
 function parseNumber(val) { return parseFloat(String(val).replace(',', '.')) || 0; }
 
@@ -364,6 +366,51 @@ function computeTotaux(list) {
     return { ht, tva, ttc };
 }
 
+// ---------- Paiements multiples ----------
+function addPaymentLine() {
+    paymentLines.push({ mode: "Espèces", amount: 0, ref: "" });
+    renderPaymentLines();
+}
+function removePaymentLine(idx) {
+    if (paymentLines.length <= 1) { showToast("Au moins un mode de paiement requis"); return; }
+    paymentLines.splice(idx, 1);
+    renderPaymentLines();
+}
+function updatePaymentLine(idx, field, value) {
+    paymentLines[idx][field] = field === 'amount' ? parseNumber(value) : value;
+    renderPaymentTotal();
+}
+function renderPaymentLines() {
+    const container = document.getElementById('payment-lines');
+    container.innerHTML = paymentLines.map((p, idx) => `
+        <div class="payment-line">
+            <select onchange="updatePaymentLine(${idx}, 'mode', this.value)">
+                <option value="Espèces" ${p.mode === 'Espèces' ? 'selected' : ''}>💵 Espèces</option>
+                <option value="Chèque" ${p.mode === 'Chèque' ? 'selected' : ''}>✍️ Chèque</option>
+                <option value="Carte (SumUp)" ${p.mode === 'Carte (SumUp)' ? 'selected' : ''}>💳 Carte (SumUp)</option>
+                <option value="Carte (Up2pay)" ${p.mode === 'Carte (Up2pay)' ? 'selected' : ''}>💳 Carte (Up2pay)</option>
+                <option value="Virement" ${p.mode === 'Virement' ? 'selected' : ''}>🏦 Virement</option>
+                <option value="Autre" ${p.mode === 'Autre' ? 'selected' : ''}>➕ Autre</option>
+            </select>
+            <input type="number" step="0.01" inputmode="decimal" placeholder="Montant" value="${p.amount || ''}" onchange="updatePaymentLine(${idx}, 'amount', this.value)">
+            <input type="text" placeholder="Réf." value="${p.ref || ''}" onchange="updatePaymentLine(${idx}, 'ref', this.value)" style="max-width:80px;">
+            <button class="btn-danger btn-mini" onclick="removePaymentLine(${idx})">✕</button>
+        </div>
+    `).join('');
+    renderPaymentTotal();
+}
+function renderPaymentTotal() {
+    const totalPanier = computeTotaux(panier).ttc;
+    const totalPayments = paymentLines.reduce((sum, p) => sum + (p.amount || 0), 0);
+    const diff = totalPanier - totalPayments;
+    const el = document.getElementById('payment-total');
+    if (Math.abs(diff) < 0.01) {
+        el.innerHTML = `<span style="color:#16a34a">✅ Total paiements : ${fmt(totalPayments)} (correspond au total TTC)</span>`;
+    } else {
+        el.innerHTML = `<span style="color:#dc2626">⚠️ Total paiements : ${fmt(totalPayments)} (Différence : ${fmt(diff)})</span>`;
+    }
+}
+
 // ---------- Numérotation Pro ----------
 function prochainNumero() {
     const year = new Date().getFullYear();
@@ -388,42 +435,80 @@ function prochainNumeroAvoir() {
 // ---------- Encaissement ----------
 function encaisser() {
     if (panier.length === 0) { showToast("Panier vide."); return; }
-    const payMode = document.getElementById('sel-pay').value;
-    if (payMode === "Carte (SumUp)" && window.AndroidBridge && AndroidBridge.sumupPay && config.sumupKey) {
-        lancerSumup(); return;
-    }
-    if (payMode === "Carte (Up2pay)") {
-        const t = computeTotaux(panier);
-        askConfirm("Confirmer l'encaissement Up2pay ?", "Avez-vous bien encaissé " + fmt(t.ttc) + " dans l'application Up2pay ?", "Oui, enregistrer", "Annuler", ok => { if (ok) cloturer(payMode, panier, null); });
+    
+    const totalTTC = computeTotaux(panier).ttc;
+    const totalPayments = paymentLines.reduce((sum, p) => sum + (p.amount || 0), 0);
+    
+    if (Math.abs(totalTTC - totalPayments) > 0.01) {
+        showToast("⚠️ Le total des paiements ne correspond pas au total TTC");
         return;
     }
-    cloturer(payMode, panier, null);
+    
+    // Vérifier si SumUp est utilisé
+    const sumupLine = paymentLines.find(p => p.mode === "Carte (SumUp)" && p.amount > 0);
+    if (sumupLine && window.AndroidBridge && AndroidBridge.sumupPay && config.sumupKey) {
+        lancerSumup(sumupLine.amount);
+        return;
+    }
+    
+    cloturer(paymentLines, panier, null);
 }
 
-function cloturer(payMode, lignes, extra) {
+function cloturer(payments, lignes, extra) {
     lignes.forEach(item => {
         if (item.pId !== "MANUEL") {
             const idx = stocks.findIndex(p => p.id === item.pId);
             if (idx !== -1) stocks[idx].qty -= item.qty;
         }
     });
+    
     const t = computeTotaux(lignes);
     const fRef = prochainNumero();
     const nouvelleVente = {
         id: fRef, date: new Date().toLocaleString('fr-FR'), dateTs: Date.now(),
-        ht: t.ht, tva: t.tva, total: t.ttc, payment: payMode,
+        ht: t.ht, tva: t.tva, total: t.ttc, payments: payments,
         profil: { ...profil },
         items: lignes.map(i => ({ name: i.name, qty: i.qty, price: i.price, tva: i.tva, buyPrice: i.buyPrice }))
     };
     if (extra) nouvelleVente.sumup = extra;
     ventes.push(nouvelleVente);
     panier = [];
+    paymentLines = [{ mode: "Espèces", amount: 0, ref: "" }];
     saveVentes(); saveCompteur(); saveStocks();
     renderAll();
     showToast("✅ Facture " + fRef + " générée (" + fmt(t.ttc) + ")");
     setTimeout(() => {
         askConfirm("Facture générée", "Voulez-vous exporter/partager la facture " + fRef + " au format PDF ?", "Oui, partager", "Plus tard", (ok) => { if (ok) exportPdf(fRef); });
     }, 500);
+}
+
+// ---------- Suppression de facture ----------
+function supprimerFacture(id) {
+    const v = ventes.find(x => x.id === id);
+    if (!v) { showToast("Facture introuvable."); return; }
+    
+    askConfirm("⚠️ Supprimer cette facture ?", 
+        "ATTENTION : Cette action n'est PAS recommandée comptablement.\n\n" +
+        "Les factures doivent normalement avoir une traçabilité complète.\n" +
+        "Si vous supprimez cette facture, elle disparaîtra définitivement de l'historique.\n\n" +
+        "Voulez-vous vraiment continuer ?",
+        "Oui, supprimer", "Annuler", ok => {
+            if (!ok) return;
+            
+            // Remettre les articles en stock
+            (v.items || []).forEach(item => {
+                if (item.pId !== "MANUEL") {
+                    const idx = stocks.findIndex(p => p.id === item.pId);
+                    if (idx !== -1) stocks[idx].qty += item.qty;
+                }
+            });
+            
+            // Supprimer la vente
+            ventes = ventes.filter(x => x.id !== id);
+            saveVentes(); saveStocks();
+            renderAll();
+            showToast("Facture supprimée");
+        });
 }
 
 // ---------- Avoir ----------
@@ -438,7 +523,7 @@ function creerAvoir(idVente) {
         v.annulee = true; v.avoirId = refAv;
         ventes.push({
             id: refAv, date: new Date().toLocaleString('fr-FR'), dateTs: Date.now(),
-            ht: v.ht, tva: v.tva, total: v.total, payment: v.payment,
+            ht: v.ht, tva: v.tva, total: v.total, payments: v.payments,
             profil: { ...profil },
             items: (v.items || []).map(i => ({ ...i })),
             avoir: true, refVente: v.id
@@ -450,9 +535,8 @@ function creerAvoir(idVente) {
 }
 
 // ---------- SumUp ----------
-function lancerSumup() {
-    const t = computeTotaux(panier);
-    const pending = { ts: Date.now(), total: t.ttc.toFixed(2), lignes: panier };
+function lancerSumup(montant) {
+    const pending = { ts: Date.now(), total: montant.toFixed(2), paiements: paymentLines, lignes: panier };
     try { localStorage.setItem('sumup_pending', JSON.stringify(pending)); } catch(e){}
     renderPending();
     AndroidBridge.sumupPay(config.sumupKey, pending.total, "Ma Compta");
@@ -464,14 +548,14 @@ function traiterRetourSumup(q) {
     localStorage.removeItem('sumup_pending');
     const params = new URLSearchParams(q);
     if ((params.get('smp-status') || '').toLowerCase() === 'success') {
-        cloturer("Carte (SumUp)", p.lignes, { tx: params.get('smp-tx-code') || "" });
+        cloturer(p.paiements, p.lignes, { tx: params.get('smp-tx-code') || "" });
     } else { showToast("Paiement SumUp annulé ou échoué."); }
 }
 window.__onSumupResult = traiterRetourSumup;
 function validerPending() {
     const p = JSON.parse(localStorage.getItem('sumup_pending') || "null");
     if (!p) return;
-    askConfirm("Paiement reçu ?", "Confirmez-vous avoir encaissé " + fmt(p.total) + " dans SumUp ?", "Oui, clôturer", "Non", ok => { if (ok) { localStorage.removeItem('sumup_pending'); cloturer("Carte (SumUp)", p.lignes, { tx: "", manuel: true }); }});
+    askConfirm("Paiement reçu ?", "Confirmez-vous avoir encaissé " + fmt(p.total) + " dans SumUp ?", "Oui, clôturer", "Non", ok => { if (ok) { localStorage.removeItem('sumup_pending'); cloturer(p.paiements, p.lignes, { tx: "", manuel: true }); }});
 }
 function abandonnerPending() {
     askConfirm("Abandonner ?", "Aucune facture ne sera créée.", "Abandonner", "Retour", ok => { if (ok) { localStorage.removeItem('sumup_pending'); renderPending(); }});
@@ -541,7 +625,7 @@ function renderBackupStatus() {
     el.className = "bak-status" + (depuis ? " alerte" : "");
 }
 
-// ---------- Génération Facture PDF (Propre, sans QR) ----------
+// ---------- Génération Facture PDF ----------
 function buildFactureHtml(v) {
     const rows = v.items.map(i => {
         const ttc = i.price * i.qty;
@@ -554,6 +638,12 @@ function buildFactureHtml(v) {
             <td style="padding:6px;border-bottom:1px solid #e2e8f0;text-align:right">${fmt(ht)}</td>
             <td style="padding:6px;border-bottom:1px solid #e2e8f0;text-align:right">${fmt(ttc)}</td>
         </tr>`;
+    }).join('');
+
+    // Section paiements
+    const paymentsHtml = (v.payments || []).map(p => {
+        const refText = p.ref ? ` (Réf: ${esc(p.ref)})` : '';
+        return `<tr><td style="padding:4px;border-bottom:1px solid #e2e8f0">${esc(p.mode)}${refText}</td><td style="padding:4px;border-bottom:1px solid #e2e8f0;text-align:right">${fmt(p.amount)}</td></tr>`;
     }).join('');
 
     const mentionLegale = v.profil.mention ? esc(v.profil.mention) : "TVA non applicable, art. 293 B du CGI";
@@ -570,6 +660,8 @@ function buildFactureHtml(v) {
         .tot div{padding:4px 0}
         .tot .ttc{font-weight:bold;font-size:18px;color:#166534;border-top:2px solid #cbd5e1;padding-top:8px;margin-top:8px}
         .footer{margin-top:40px;font-size:11px;color:#94a3b8;text-align:center;border-top:1px solid #e2e8f0;padding-top:15px}
+        .payments{margin-top:20px;font-size:12px}
+        .payments table{margin-top:10px}
     </style></head><body>
     <div class="hdr">
         <div>
@@ -580,7 +672,6 @@ function buildFactureHtml(v) {
             <h1 style="color:#2563eb">FACTURE</h1>
             <h2>N° ${esc(v.id)}</h2>
             <div style="margin-top:8px;font-size:13px"><strong>Date :</strong> ${esc(v.date)}</div>
-            <div style="font-size:13px"><strong>Paiement :</strong> ${esc(v.payment)}</div>
         </div>
     </div>
     <table>
@@ -598,6 +689,13 @@ function buildFactureHtml(v) {
         <div>Total HT : ${fmt(v.ht)}</div>
         <div>Total TVA : ${fmt(v.tva)}</div>
         <div class="ttc">NET À PAYER TTC : ${fmt(v.total)}</div>
+    </div>
+    <div class="payments">
+        <h3 style="font-size:13px;margin-bottom:8px;color:#475569">Répartition des paiements :</h3>
+        <table>
+            <thead><tr><th>Mode de paiement</th><th style="text-align:right">Montant</th></tr></thead>
+            <tbody>${paymentsHtml}</tbody>
+        </table>
     </div>
     <div class="footer">
         ${mentionLegale}<br>
@@ -660,8 +758,11 @@ function calculerBilan(a, b) {
     L.forEach(v => {
         const signe = v.avoir ? -1 : 1;
         tot.ht += signe * v.ht; tot.tva += signe * v.tva; tot.ttc += signe * v.total;
-        const m = parMode[v.payment] = parMode[v.payment] || { n: 0, ttc: 0 };
-        m.n += signe; m.ttc += signe * v.total;
+        // Gérer les paiements multiples
+        (v.payments || []).forEach(p => {
+            const m = parMode[p.mode] = parMode[p.mode] || { n: 0, ttc: 0 };
+            m.n += signe; m.ttc += signe * p.amount;
+        });
         const j = parJour[jourLocal(v.dateTs)] = parJour[jourLocal(v.dateTs)] || { n: 0, ttc: 0 };
         j.n += signe; j.ttc += signe * v.total;
         (v.items || []).forEach(i => {
@@ -688,7 +789,7 @@ function buildBilanHtml(a, b, detail) {
     const modes = Object.keys(B.parMode).map(m => `<tr><td>${esc(m)}</td><td style="text-align:center">${B.parMode[m].n}</td><td style="text-align:right">${fmt(B.parMode[m].ttc)}</td></tr>`).join('');
     const taux = Object.keys(B.parTaux).sort((x, y) => parseFloat(x) - parseFloat(y)).map(k => `<tr><td>${esc(k)} %</td><td style="text-align:right">${fmt(B.parTaux[k].ht)}</td><td style="text-align:right">${fmt(B.parTaux[k].tva)}</td></tr>`).join('');
     const jours = unJour ? "" : `<h3>Par jour</h3><table><thead><tr><th>Date</th><th style="text-align:center">Factures</th><th style="text-align:right">Total TTC</th></tr></thead><tbody>${Object.keys(B.parJour).sort().map(k => `<tr><td>${esc(fmtJour(k))}</td><td style="text-align:center">${B.parJour[k].n}</td><td style="text-align:right">${fmt(B.parJour[k].ttc)}</td></tr>`).join('')}</tbody></table>`;
-    const lignes = !detail ? "" : `<h3>Détail des factures</h3><table><thead><tr><th>N°</th><th>Date</th><th>Paiement</th><th style="text-align:right">TTC</th></tr></thead><tbody>${B.L.map(v => `<tr><td>${esc(v.id)}${v.avoir ? ' (avoir)' : ''}</td><td>${esc(new Date(v.dateTs).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</td><td>${esc(v.payment)}</td><td style="text-align:right">${fmt(v.total)}</td></tr>`).join('')}</tbody></table>`;
+    const lignes = !detail ? "" : `<h3>Détail des factures</h3><table><thead><tr><th>N°</th><th>Date</th><th style="text-align:right">TTC</th></tr></thead><tbody>${B.L.map(v => `<tr><td>${esc(v.id)}${v.avoir ? ' (avoir)' : ''}</td><td>${esc(new Date(v.dateTs).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</td><td style="text-align:right">${fmt(v.total)}</td></tr>`).join('')}</tbody></table>`;
     const margeBloc = B.margeConnue > 0 ? `<h3>Marge brute</h3><table><tbody><tr><td>CA HT connu</td><td style="text-align:right">${fmt(B.margeConnue)}</td></tr><tr><td>Marge brute</td><td style="text-align:right">${fmt(B.marge)}</td></tr><tr><td>Taux de marge</td><td style="text-align:right">${B.tauxMarge.toFixed(1).replace('.',',')} %</td></tr></tbody></table>` : "";
     return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
         body{font-family:sans-serif;padding:20px;font-size:12px;color:#1e293b}h1{font-size:20px;margin-bottom:4px}h3{font-size:13px;margin:18px 0 4px 0;color:#2563eb}
@@ -723,10 +824,11 @@ function csvCell(v) {
 }
 function buildCsvPeriode(a, b) {
     const B = calculerBilan(a, b);
-    let csv = "Numéro;Date;Type;Mode paiement;Total HT;Total TVA;Total TTC;Articles;Réf SumUp\n";
+    let csv = "Numéro;Date;Type;Modes paiement;Total HT;Total TVA;Total TTC;Articles\n";
     B.L.forEach(v => {
         const arts = (v.items || []).map(i => i.qty + "x " + i.name + " (" + fmt(i.price) + ")").join(" | ");
-        csv += [csvCell(v.id), csvCell(v.date), v.avoir ? "Avoir" : "Facture", csvCell(v.payment), csvCell(v.ht.toFixed(2)), csvCell(v.tva.toFixed(2)), csvCell((v.avoir ? -v.total : v.total).toFixed(2)), csvCell(arts), csvCell(v.sumup && v.sumup.tx ? v.sumup.tx : "")].join(";") + "\n";
+        const payments = (v.payments || []).map(p => p.mode + (p.ref ? ' (' + p.ref + ')' : '') + ': ' + fmt(p.amount)).join(' + ');
+        csv += [csvCell(v.id), csvCell(v.date), v.avoir ? "Avoir" : "Facture", csvCell(payments), csvCell(v.ht.toFixed(2)), csvCell(v.tva.toFixed(2)), csvCell((v.avoir ? -v.total : v.total).toFixed(2)), csvCell(arts)].join(";") + "\n";
     });
     csv += "\nRécapitulatif par mode de paiement\nMode;Nombre;Total TTC\n";
     Object.keys(B.parMode).forEach(m => { csv += [csvCell(m), csvCell(B.parMode[m].n), csvCell(B.parMode[m].ttc.toFixed(2))].join(";") + "\n"; });
@@ -788,7 +890,7 @@ function renderTableauDeBord() {
     document.getElementById('kpi-panier').textContent = moisCourant.nb > 0 ? fmt(moisCourant.ca / moisCourant.nb) : "0,00 €";
     document.getElementById('kpi-nb-factures').textContent = Math.abs(moisCourant.nb) + " facture(s) ce mois";
     const rap = document.getElementById('top-rapprochement');
-    const modesCarte = Object.keys(B.parMode).filter(m => m.indexOf('Carte') === 0 || m === 'Apple Pay' || m === 'Google Pay');
+    const modesCarte = Object.keys(B.parMode).filter(m => m.indexOf('Carte') === 0);
     rap.innerHTML = modesCarte.length ? modesCarte.map(m => { const d = B.parMode[m]; return '<div class="item-row"><span><span class="badge blue">' + esc(m) + '</span></span><span><strong>' + fmt(d.ttc) + '</strong> <small style="color:#64748b">(' + d.n + ' tx)</small></span></div>'; }).join('') : '<div class="empty">Aucun paiement carte ce mois</div>';
     const seuil = Date.now() - 30 * 24 * 60 * 60 * 1000;
     const arts = {};
@@ -823,6 +925,7 @@ function renderPanier() {
     document.getElementById('tot-ht').textContent = fmt(tp.ht);
     document.getElementById('tot-tva').textContent = fmt(tp.tva);
     document.getElementById('tot-ttc').textContent = fmt(tp.ttc);
+    renderPaymentTotal();
 }
 function renderStock() {
     const ls = document.getElementById('liste-stock');
@@ -837,11 +940,13 @@ function renderStock() {
 function renderHistorique() {
     const lh = document.getElementById('liste-historique');
     if (ventes.length === 0) { lh.innerHTML = '<div class="empty">Aucune facture</div>'; return; }
-    const filtered = ventes.filter(v => v.id.toLowerCase().includes(historySearch.toLowerCase()) || v.payment.toLowerCase().includes(historySearch.toLowerCase()) || (v.items && v.items.some(i => i.name.toLowerCase().includes(historySearch.toLowerCase())))).reverse().slice(0, 50);
+    const filtered = ventes.filter(v => v.id.toLowerCase().includes(historySearch.toLowerCase()) || (v.payments && v.payments.some(p => p.mode.toLowerCase().includes(historySearch.toLowerCase()))) || (v.items && v.items.some(i => i.name.toLowerCase().includes(historySearch.toLowerCase())))).reverse().slice(0, 50);
     let html = filtered.map(v => {
         const badge = v.avoir ? '<span class="avoir-tag">AVOIR</span>' : (v.annulee ? '<span class="avoir-tag">ANNULÉE</span>' : '');
         const btnAvoir = (!v.avoir && !v.annulee) ? `<button class="btn-orange btn-mini" onclick="creerAvoir('${esc(v.id)}')">↩️</button>` : '';
-        return `<div class="item-row ${v.annulee ? 'vente-avoir' : ''}"><span><strong>${esc(v.id)}</strong> ${badge}<br><small>${esc(v.date)} — ${esc(v.payment)}<br>HT ${fmt(v.ht)} / TVA ${fmt(v.tva)}${v.avoir && v.refVente ? '<br>Sur ' + esc(v.refVente) : ''}</small></span><span style="text-align:right"><strong>${v.avoir ? '-' : ''}${fmt(v.total)}</strong><br><button class="btn-dark btn-mini" onclick="exportPdf('${esc(v.id)}')">📄</button>${btnAvoir}</span></div>`;
+        const btnSupprimer = `<button class="btn-danger btn-mini" onclick="supprimerFacture('${esc(v.id)}')">🗑️</button>`;
+        const paymentsSummary = (v.payments || []).map(p => p.mode).join(' + ');
+        return `<div class="item-row ${v.annulee ? 'vente-avoir' : ''}"><span><strong>${esc(v.id)}</strong> ${badge}<br><small>${esc(v.date)} — ${esc(paymentsSummary)}<br>HT ${fmt(v.ht)} / TVA ${fmt(v.tva)}${v.avoir && v.refVente ? '<br>Sur ' + esc(v.refVente) : ''}</small></span><span style="text-align:right"><strong>${v.avoir ? '-' : ''}${fmt(v.total)}</strong><br><button class="btn-dark btn-mini" onclick="exportPdf('${esc(v.id)}')">📄</button>${btnAvoir}${btnSupprimer}</span></div>`;
     }).join('');
     if (ventes.length > 50) html += `<div class="empty" style="margin-top:10px;">... et ${ventes.length - 50} autres. Utilisez l'export CSV pour tout voir.</div>`;
     lh.innerHTML = html;
@@ -866,6 +971,7 @@ function renderAll() {
         if (prev && stocks.some(p => p.id === prev)) sel.value = prev;
         if (!isLibre && !document.getElementById('inp-price').value) selectProd();
     }
+    renderPaymentLines();
 }
 function resetAll() {
     askConfirm("Réinitialiser ?", "Supprimer TOUTES les données ? Action irréversible.", "Oui, supprimer", "Annuler", (ok) => {
