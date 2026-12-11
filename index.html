@@ -21,6 +21,7 @@
         .btn-danger { background: #fee2e2; color: #991b1b; }
         .btn-green { background: #16a34a; color: white; }
         .btn-orange { background: #f59e0b; color: white; }
+        .btn-purple { background: #7e22ce; color: white; }
         .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
         .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -54,6 +55,7 @@
         .separator { border-top: 1px dashed #cbd5e1; margin: 12px 0; }
         .badge { display: inline-block; font-size: 10px; padding: 3px 7px; border-radius: 5px; background: #e2e8f0; color: #475569; font-weight: 700; }
         .badge.blue { background: #dbeafe; color: #1e40af; }
+        .badge.purple { background: #f3e8ff; color: #6b21a8; }
         .avoir-tag { background: #fef2f2; color: #991b1b; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; }
         .vente-avoir { opacity: 0.6; text-decoration: line-through; }
         #custom-toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #1e293b; color: white; padding: 12px 24px; border-radius: 8px; font-size: 14px; font-weight: 500; z-index: 9999; opacity: 0; transition: opacity 0.3s; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,0.15); text-align: center; max-width: 90%; }
@@ -61,6 +63,15 @@
         .payment-line select { flex: 1; margin-bottom: 0; }
         .payment-line input { flex: 1; margin-bottom: 0; }
         .payment-line button { width: auto; margin: 0; }
+        
+        /* Section Client */
+        .client-section { background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 10px; padding: 12px; margin-top: 12px; }
+        .client-toggle { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: #6b21a8; cursor: pointer; user-select: none; }
+        .client-toggle input { width: auto; margin: 0; }
+        .client-fields { margin-top: 12px; padding-top: 12px; border-top: 1px dashed #e9d5ff; }
+        .client-saved { background: #f3e8ff; padding: 8px; border-radius: 6px; margin-bottom: 10px; font-size: 12px; }
+        .client-actions { display: flex; gap: 8px; margin-top: 10px; }
+        .client-actions button { flex: 1; margin: 0; padding: 10px; font-size: 13px; }
     </style>
 </head>
 <body>
@@ -173,6 +184,61 @@
         </div>
     </div>
     
+    <!-- NOUVELLE SECTION CLIENT -->
+    <div class="client-section">
+        <label class="client-toggle">
+            <input type="checkbox" id="client-toggle" onchange="toggleClientSection()">
+            👤 Facturer à un client spécifique (optionnel)
+        </label>
+        <div id="client-fields" class="client-fields hidden">
+            <label>📋 Client enregistré (ou saisir ci-dessous)</label>
+            <select id="client-select" onchange="selectClient()">
+                <option value="">— Saisir un nouveau client —</option>
+            </select>
+            
+            <div style="margin-top:12px">
+                <label>Nom / Raison sociale *</label>
+                <input type="text" id="client-nom" placeholder="Ex: DUPONT ou SARL Exemple" autocomplete="off">
+                
+                <label>Prénom (si particulier)</label>
+                <input type="text" id="client-prenom" placeholder="Ex: Jean" autocomplete="off">
+                
+                <label>Adresse</label>
+                <input type="text" id="client-adresse" placeholder="N°, rue" autocomplete="off">
+                
+                <div class="grid">
+                    <div>
+                        <label>Code postal</label>
+                        <input type="text" id="client-cp" placeholder="75001" inputmode="numeric" autocomplete="off">
+                    </div>
+                    <div>
+                        <label>Ville</label>
+                        <input type="text" id="client-ville" placeholder="Paris" autocomplete="off">
+                    </div>
+                </div>
+                
+                <label>Département</label>
+                <select id="client-dept">
+                    <option value="">— Sélectionner —</option>
+                </select>
+                
+                <label>Téléphone</label>
+                <input type="tel" id="client-tel" placeholder="06 12 34 56 78" autocomplete="off">
+                
+                <label>E-mail</label>
+                <input type="email" id="client-email" placeholder="client@email.fr" autocomplete="off">
+                
+                <label>N° SIRET (si entreprise, optionnel)</label>
+                <input type="text" id="client-siret" placeholder="123 456 789 00012" autocomplete="off">
+            </div>
+            
+            <div class="client-actions">
+                <button class="btn-purple btn-mini" onclick="saveClient()">💾 Enregistrer ce client</button>
+                <button class="btn-danger btn-mini" onclick="clearClient()">🗑️ Effacer (anonyme)</button>
+            </div>
+        </div>
+    </div>
+    
     <label style="margin-top:12px">Paiements (plusieurs modes possibles)</label>
     <div id="payment-lines"></div>
     <button class="btn-gray btn-mini" onclick="addPaymentLine()" style="margin-top:8px">➕ Ajouter un mode de paiement</button>
@@ -202,7 +268,7 @@
 
 <div class="box">
     <h2>📜 Historique des Factures</h2>
-    <label>🔍 Rechercher (N°, article, mode)</label>
+    <label>🔍 Rechercher (N°, client, article, mode)</label>
     <input type="text" id="search-history" placeholder="Recherche..." autocomplete="off" oninput="historySearch=this.value; renderHistorique()">
     <div style="display:flex;gap:6px;margin:10px 0">
         <button class="btn-gray btn-mini" style="flex:1;padding:10px" onclick="exporterToutCsv()">📊 Tout exporter en CSV</button>
@@ -213,9 +279,43 @@
 
 <script>
 // ==========================================
+// LISTE DES DÉPARTEMENTS FRANÇAIS
+// ==========================================
+const DEPARTEMENTS = [
+    {code:"01",nom:"Ain"},{code:"02",nom:"Aisne"},{code:"03",nom:"Allier"},{code:"04",nom:"Alpes-de-Haute-Provence"},
+    {code:"05",nom:"Hautes-Alpes"},{code:"06",nom:"Alpes-Maritimes"},{code:"07",nom:"Ardèche"},{code:"08",nom:"Ardennes"},
+    {code:"09",nom:"Ariège"},{code:"10",nom:"Aube"},{code:"11",nom:"Aude"},{code:"12",nom:"Aveyron"},
+    {code:"13",nom:"Bouches-du-Rhône"},{code:"14",nom:"Calvados"},{code:"15",nom:"Cantal"},{code:"16",nom:"Charente"},
+    {code:"17",nom:"Charente-Maritime"},{code:"18",nom:"Cher"},{code:"19",nom:"Corrèze"},{code:"2A",nom:"Corse-du-Sud"},
+    {code:"2B",nom:"Haute-Corse"},{code:"21",nom:"Côte-d'Or"},{code:"22",nom:"Côtes-d'Armor"},{code:"23",nom:"Creuse"},
+    {code:"24",nom:"Dordogne"},{code:"25",nom:"Doubs"},{code:"26",nom:"Drôme"},{code:"27",nom:"Eure"},
+    {code:"28",nom:"Eure-et-Loir"},{code:"29",nom:"Finistère"},{code:"30",nom:"Gard"},{code:"31",nom:"Haute-Garonne"},
+    {code:"32",nom:"Gers"},{code:"33",nom:"Gironde"},{code:"34",nom:"Hérault"},{code:"35",nom:"Ille-et-Vilaine"},
+    {code:"36",nom:"Indre"},{code:"37",nom:"Indre-et-Loire"},{code:"38",nom:"Isère"},{code:"39",nom:"Jura"},
+    {code:"40",nom:"Landes"},{code:"41",nom:"Loir-et-Cher"},{code:"42",nom:"Loire"},{code:"43",nom:"Haute-Loire"},
+    {code:"44",nom:"Loire-Atlantique"},{code:"45",nom:"Loiret"},{code:"46",nom:"Lot"},{code:"47",nom:"Lot-et-Garonne"},
+    {code:"48",nom:"Lozère"},{code:"49",nom:"Maine-et-Loire"},{code:"50",nom:"Manche"},{code:"51",nom:"Marne"},
+    {code:"52",nom:"Haute-Marne"},{code:"53",nom:"Mayenne"},{code:"54",nom:"Meurthe-et-Moselle"},{code:"55",nom:"Meuse"},
+    {code:"56",nom:"Morbihan"},{code:"57",nom:"Moselle"},{code:"58",nom:"Nièvre"},{code:"59",nom:"Nord"},
+    {code:"60",nom:"Oise"},{code:"61",nom:"Orne"},{code:"62",nom:"Pas-de-Calais"},{code:"63",nom:"Puy-de-Dôme"},
+    {code:"64",nom:"Pyrénées-Atlantiques"},{code:"65",nom:"Hautes-Pyrénées"},{code:"66",nom:"Pyrénées-Orientales"},
+    {code:"67",nom:"Bas-Rhin"},{code:"68",nom:"Haut-Rhin"},{code:"69",nom:"Rhône"},{code:"70",nom:"Haute-Saône"},
+    {code:"71",nom:"Saône-et-Loire"},{code:"72",nom:"Sarthe"},{code:"73",nom:"Savoie"},{code:"74",nom:"Haute-Savoie"},
+    {code:"75",nom:"Paris"},{code:"76",nom:"Seine-Maritime"},{code:"77",nom:"Seine-et-Marne"},{code:"78",nom:"Yvelines"},
+    {code:"79",nom:"Deux-Sèvres"},{code:"80",nom:"Somme"},{code:"81",nom:"Tarn"},{code:"82",nom:"Tarn-et-Garonne"},
+    {code:"83",nom:"Var"},{code:"84",nom:"Vaucluse"},{code:"85",nom:"Vendée"},{code:"86",nom:"Vienne"},
+    {code:"87",nom:"Haute-Vienne"},{code:"88",nom:"Vosges"},{code:"89",nom:"Yonne"},{code:"90",nom:"Territoire de Belfort"},
+    {code:"91",nom:"Essonne"},{code:"92",nom:"Hauts-de-Seine"},{code:"93",nom:"Seine-Saint-Denis"},{code:"94",nom:"Val-de-Marne"},
+    {code:"95",nom:"Val-d'Oise"},
+    {code:"971",nom:"Guadeloupe"},{code:"972",nom:"Martinique"},{code:"973",nom:"Guyane"},{code:"974",nom:"La Réunion"},
+    {code:"976",nom:"Mayotte"}
+];
+
+// ==========================================
 // ÉTAT & UTILITAIRES
 // ==========================================
 let stocks = [], ventes = [], panier = [];
+let clients = [];
 let profil = { name: "", siret: "", address: "", email: "", phone: "", mention: "TVA non applicable, art. 293 B du CGI" };
 let compteur = 0, compteurAvoir = 0;
 let isLibre = false;
@@ -223,6 +323,7 @@ let config = { sumupKey: "" };
 let stockSearch = "", historySearch = "";
 let profilTimeout;
 let paymentLines = [{ mode: "Espèces", amount: 0, ref: "" }];
+let currentClient = null; // Client courant pour la facture en cours
 
 function parseNumber(val) { return parseFloat(String(val).replace(',', '.')) || 0; }
 
@@ -250,6 +351,7 @@ function askConfirm(title, msg, ok, cancel, callback) {
 function loadAll() {
     try { stocks = JSON.parse(localStorage.getItem('stk_data')) || []; } catch(e) { stocks = []; }
     try { ventes = JSON.parse(localStorage.getItem('vnt_data')) || []; } catch(e) { ventes = []; }
+    try { clients = JSON.parse(localStorage.getItem('clients_data')) || []; } catch(e) { clients = []; }
     try { profil = Object.assign({ name: "", siret: "", address: "", email: "", phone: "", mention: "TVA non applicable, art. 293 B du CGI" }, JSON.parse(localStorage.getItem('prf_data')) || {}); } catch(e) {}
     try { compteur = parseInt(localStorage.getItem('cpt_data')) || 0; } catch(e) { compteur = 0; }
     try { compteurAvoir = parseInt(localStorage.getItem('cpt_avoir_data')) || 0; } catch(e) { compteurAvoir = 0; }
@@ -258,6 +360,7 @@ function loadAll() {
 }
 function saveStocks() { try { localStorage.setItem('stk_data', JSON.stringify(stocks)); } catch(e){} }
 function saveVentes() { try { localStorage.setItem('vnt_data', JSON.stringify(ventes)); } catch(e){} }
+function saveClients() { try { localStorage.setItem('clients_data', JSON.stringify(clients)); } catch(e){} }
 function saveCompteur() {
     try { localStorage.setItem('cpt_data', String(compteur)); } catch(e){}
     try { localStorage.setItem('cpt_avoir_data', String(compteurAvoir)); } catch(e){}
@@ -283,6 +386,138 @@ function esc(s) { return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&
 function lignesEntreprise(p) {
     return [p.address && esc(p.address), p.siret && ('SIRET : ' + esc(p.siret)), p.phone && ('Tél : ' + esc(p.phone)), p.email && esc(p.email)]
         .filter(Boolean).map(l => '<div>' + l + '</div>').join('');
+}
+
+// ---------- GESTION CLIENT ----------
+function initDepartements() {
+    const sel = document.getElementById('client-dept');
+    sel.innerHTML = '<option value="">— Sélectionner —</option>' + 
+        DEPARTEMENTS.map(d => `<option value="${d.code}">${d.code} - ${d.nom}</option>`).join('');
+}
+
+function toggleClientSection() {
+    const checked = document.getElementById('client-toggle').checked;
+    const fields = document.getElementById('client-fields');
+    if (checked) {
+        fields.classList.remove('hidden');
+        renderClientSelect();
+    } else {
+        fields.classList.add('hidden');
+        clearClient();
+    }
+}
+
+function renderClientSelect() {
+    const sel = document.getElementById('client-select');
+    if (clients.length === 0) {
+        sel.innerHTML = '<option value="">— Aucun client enregistré —</option>';
+        return;
+    }
+    sel.innerHTML = '<option value="">— Saisir un nouveau client —</option>' + 
+        clients.map((c, idx) => {
+            const label = c.nom + (c.prenom ? ' ' + c.prenom : '') + (c.ville ? ' (' + c.ville + ')' : '');
+            return `<option value="${idx}">${esc(label)}</option>`;
+        }).join('');
+}
+
+function selectClient() {
+    const idx = document.getElementById('client-select').value;
+    if (idx === "") {
+        clearClientFields();
+        return;
+    }
+    const c = clients[parseInt(idx)];
+    document.getElementById('client-nom').value = c.nom || "";
+    document.getElementById('client-prenom').value = c.prenom || "";
+    document.getElementById('client-adresse').value = c.adresse || "";
+    document.getElementById('client-cp').value = c.cp || "";
+    document.getElementById('client-ville').value = c.ville || "";
+    document.getElementById('client-dept').value = c.dept || "";
+    document.getElementById('client-tel').value = c.tel || "";
+    document.getElementById('client-email').value = c.email || "";
+    document.getElementById('client-siret').value = c.siret || "";
+}
+
+function clearClientFields() {
+    ['client-nom','client-prenom','client-adresse','client-cp','client-ville','client-tel','client-email','client-siret'].forEach(id => {
+        document.getElementById(id).value = "";
+    });
+    document.getElementById('client-dept').value = "";
+}
+
+function clearClient() {
+    document.getElementById('client-toggle').checked = false;
+    document.getElementById('client-fields').classList.add('hidden');
+    document.getElementById('client-select').value = "";
+    clearClientFields();
+    currentClient = null;
+    showToast("Client effacé — facture anonyme");
+}
+
+function saveClient() {
+    const nom = document.getElementById('client-nom').value.trim();
+    if (!nom) { showToast("⚠️ Le nom est obligatoire"); return; }
+    
+    const newClient = {
+        id: "CLI-" + Date.now(),
+        nom: nom,
+        prenom: document.getElementById('client-prenom').value.trim(),
+        adresse: document.getElementById('client-adresse').value.trim(),
+        cp: document.getElementById('client-cp').value.trim(),
+        ville: document.getElementById('client-ville').value.trim(),
+        dept: document.getElementById('client-dept').value,
+        tel: document.getElementById('client-tel').value.trim(),
+        email: document.getElementById('client-email').value.trim(),
+        siret: document.getElementById('client-siret').value.trim()
+    };
+    
+    // Vérifier si le client existe déjà (même nom + même ville)
+    const existingIdx = clients.findIndex(c => 
+        c.nom.toLowerCase() === newClient.nom.toLowerCase() && 
+        (c.ville || "").toLowerCase() === (newClient.ville || "").toLowerCase()
+    );
+    
+    if (existingIdx !== -1) {
+        clients[existingIdx] = { ...clients[existingIdx], ...newClient };
+        showToast("✅ Client mis à jour");
+    } else {
+        clients.push(newClient);
+        showToast("✅ Client enregistré");
+    }
+    
+    saveClients();
+    renderClientSelect();
+}
+
+function getCurrentClient() {
+    if (!document.getElementById('client-toggle').checked) return null;
+    const nom = document.getElementById('client-nom').value.trim();
+    if (!nom) return null;
+    
+    return {
+        nom: nom,
+        prenom: document.getElementById('client-prenom').value.trim(),
+        adresse: document.getElementById('client-adresse').value.trim(),
+        cp: document.getElementById('client-cp').value.trim(),
+        ville: document.getElementById('client-ville').value.trim(),
+        dept: document.getElementById('client-dept').value,
+        tel: document.getElementById('client-tel').value.trim(),
+        email: document.getElementById('client-email').value.trim(),
+        siret: document.getElementById('client-siret').value.trim()
+    };
+}
+
+function getClientDisplayName(client) {
+    if (!client) return "Client anonyme";
+    let name = client.nom;
+    if (client.prenom) name = client.prenom + " " + name;
+    return name;
+}
+
+function getDeptName(code) {
+    if (!code) return "";
+    const d = DEPARTEMENTS.find(x => x.code === code);
+    return d ? d.nom : code;
 }
 
 // ---------- Mode & Stock ----------
@@ -444,6 +679,9 @@ function encaisser() {
         return;
     }
     
+    // Récupérer le client si coché
+    currentClient = getCurrentClient();
+    
     // Vérifier si SumUp est utilisé
     const sumupLine = paymentLines.find(p => p.mode === "Carte (SumUp)" && p.amount > 0);
     if (sumupLine && window.AndroidBridge && AndroidBridge.sumupPay && config.sumupKey) {
@@ -451,10 +689,10 @@ function encaisser() {
         return;
     }
     
-    cloturer(paymentLines, panier, null);
+    cloturer(paymentLines, panier, null, currentClient);
 }
 
-function cloturer(payments, lignes, extra) {
+function cloturer(payments, lignes, extra, client) {
     lignes.forEach(item => {
         if (item.pId !== "MANUEL") {
             const idx = stocks.findIndex(p => p.id === item.pId);
@@ -467,6 +705,7 @@ function cloturer(payments, lignes, extra) {
     const nouvelleVente = {
         id: fRef, date: new Date().toLocaleString('fr-FR'), dateTs: Date.now(),
         ht: t.ht, tva: t.tva, total: t.ttc, payments: payments,
+        client: client || null,
         profil: { ...profil },
         items: lignes.map(i => ({ name: i.name, qty: i.qty, price: i.price, tva: i.tva, buyPrice: i.buyPrice }))
     };
@@ -474,9 +713,18 @@ function cloturer(payments, lignes, extra) {
     ventes.push(nouvelleVente);
     panier = [];
     paymentLines = [{ mode: "Espèces", amount: 0, ref: "" }];
+    currentClient = null;
+    // Réinitialiser la section client
+    document.getElementById('client-toggle').checked = false;
+    document.getElementById('client-fields').classList.add('hidden');
+    document.getElementById('client-select').value = "";
+    clearClientFields();
+    
     saveVentes(); saveCompteur(); saveStocks();
     renderAll();
-    showToast("✅ Facture " + fRef + " générée (" + fmt(t.ttc) + ")");
+    
+    const clientMsg = client ? " pour " + getClientDisplayName(client) : "";
+    showToast("✅ Facture " + fRef + " générée" + clientMsg + " (" + fmt(t.ttc) + ")");
     setTimeout(() => {
         askConfirm("Facture générée", "Voulez-vous exporter/partager la facture " + fRef + " au format PDF ?", "Oui, partager", "Plus tard", (ok) => { if (ok) exportPdf(fRef); });
     }, 500);
@@ -494,16 +742,12 @@ function supprimerFacture(id) {
         "Voulez-vous vraiment continuer ?",
         "Oui, supprimer", "Annuler", ok => {
             if (!ok) return;
-            
-            // Remettre les articles en stock
             (v.items || []).forEach(item => {
                 if (item.pId !== "MANUEL") {
                     const idx = stocks.findIndex(p => p.id === item.pId);
                     if (idx !== -1) stocks[idx].qty += item.qty;
                 }
             });
-            
-            // Supprimer la vente
             ventes = ventes.filter(x => x.id !== id);
             saveVentes(); saveStocks();
             renderAll();
@@ -524,6 +768,7 @@ function creerAvoir(idVente) {
         ventes.push({
             id: refAv, date: new Date().toLocaleString('fr-FR'), dateTs: Date.now(),
             ht: v.ht, tva: v.tva, total: v.total, payments: v.payments,
+            client: v.client || null,
             profil: { ...profil },
             items: (v.items || []).map(i => ({ ...i })),
             avoir: true, refVente: v.id
@@ -536,7 +781,7 @@ function creerAvoir(idVente) {
 
 // ---------- SumUp ----------
 function lancerSumup(montant) {
-    const pending = { ts: Date.now(), total: montant.toFixed(2), paiements: paymentLines, lignes: panier };
+    const pending = { ts: Date.now(), total: montant.toFixed(2), paiements: paymentLines, lignes: panier, client: currentClient };
     try { localStorage.setItem('sumup_pending', JSON.stringify(pending)); } catch(e){}
     renderPending();
     AndroidBridge.sumupPay(config.sumupKey, pending.total, "Ma Compta");
@@ -548,14 +793,14 @@ function traiterRetourSumup(q) {
     localStorage.removeItem('sumup_pending');
     const params = new URLSearchParams(q);
     if ((params.get('smp-status') || '').toLowerCase() === 'success') {
-        cloturer(p.paiements, p.lignes, { tx: params.get('smp-tx-code') || "" });
+        cloturer(p.paiements, p.lignes, { tx: params.get('smp-tx-code') || "" }, p.client);
     } else { showToast("Paiement SumUp annulé ou échoué."); }
 }
 window.__onSumupResult = traiterRetourSumup;
 function validerPending() {
     const p = JSON.parse(localStorage.getItem('sumup_pending') || "null");
     if (!p) return;
-    askConfirm("Paiement reçu ?", "Confirmez-vous avoir encaissé " + fmt(p.total) + " dans SumUp ?", "Oui, clôturer", "Non", ok => { if (ok) { localStorage.removeItem('sumup_pending'); cloturer(p.paiements, p.lignes, { tx: "", manuel: true }); }});
+    askConfirm("Paiement reçu ?", "Confirmez-vous avoir encaissé " + fmt(p.total) + " dans SumUp ?", "Oui, clôturer", "Non", ok => { if (ok) { localStorage.removeItem('sumup_pending'); cloturer(p.paiements, p.lignes, { tx: "", manuel: true }, p.client); }});
 }
 function abandonnerPending() {
     askConfirm("Abandonner ?", "Aucune facture ne sera créée.", "Abandonner", "Retour", ok => { if (ok) { localStorage.removeItem('sumup_pending'); renderPending(); }});
@@ -569,7 +814,7 @@ function renderPending() {
 
 // ---------- Sauvegarde / Restauration ----------
 function buildBackup() {
-    return JSON.stringify({ app: "MaCompta", version: 2, date: new Date().toISOString(), compteur, compteurAvoir, config, profil, stocks, ventes }, null, 1);
+    return JSON.stringify({ app: "MaCompta", version: 3, date: new Date().toISOString(), compteur, compteurAvoir, config, profil, stocks, ventes, clients }, null, 1);
 }
 function marquerSauvegarde() { try { localStorage.setItem('bak_last', String(Date.now())); } catch(e){} renderBackupStatus(); }
 function sauvegarder() {
@@ -601,12 +846,13 @@ window.__onBackupLoaded = function(text) {
         if (!ok) return;
         stocks = (d.stocks || []).map(s => Object.assign({ buyPrice: null, seuil: 3 }, s));
         ventes = d.ventes || [];
+        clients = Array.isArray(d.clients) ? d.clients : [];
         profil = Object.assign({ name: "", siret: "", address: "", email: "", phone: "", mention: "TVA non applicable, art. 293 B du CGI" }, d.profil || {});
         compteur = Math.max(compteur, parseInt(d.compteur) || 0);
         compteurAvoir = Math.max(compteurAvoir, parseInt(d.compteurAvoir) || 0);
         panier = [];
         if (d.config) { config = Object.assign({ sumupKey: "" }, d.config); saveConfig(); }
-        saveStocks(); saveVentes(); saveCompteur();
+        saveStocks(); saveVentes(); saveClients(); saveCompteur();
         try { localStorage.setItem('prf_data', JSON.stringify(profil)); } catch(e){}
         marquerSauvegarde(); renderAll(); showToast("✅ Sauvegarde restaurée");
     });
@@ -640,7 +886,6 @@ function buildFactureHtml(v) {
         </tr>`;
     }).join('');
 
-    // Section paiements
     const paymentsHtml = (v.payments || []).map(p => {
         const refText = p.ref ? ` (Réf: ${esc(p.ref)})` : '';
         return `<tr><td style="padding:4px;border-bottom:1px solid #e2e8f0">${esc(p.mode)}${refText}</td><td style="padding:4px;border-bottom:1px solid #e2e8f0;text-align:right">${fmt(p.amount)}</td></tr>`;
@@ -648,12 +893,34 @@ function buildFactureHtml(v) {
 
     const mentionLegale = v.profil.mention ? esc(v.profil.mention) : "TVA non applicable, art. 293 B du CGI";
 
+    // Bloc client (si présent)
+    let clientBloc = "";
+    if (v.client) {
+        const c = v.client;
+        const titre = c.prenom ? `${esc(c.prenom)} ${esc(c.nom)}` : esc(c.nom);
+        const deptName = getDeptName(c.dept);
+        const deptDisplay = deptName ? `${esc(c.cp || '')} ${esc(c.ville || '')}${c.dept ? '<br>' + esc(deptName) + ' (' + esc(c.dept) + ')' : ''}` : `${esc(c.cp || '')} ${esc(c.ville || '')}`;
+        
+        clientBloc = `
+        <div style="position:absolute;top:0;right:0;width:45%;background:#faf5ff;border:1px solid #e9d5ff;border-radius:8px;padding:12px;font-size:11px;line-height:1.5;">
+            <div style="font-size:10px;font-weight:700;color:#6b21a8;text-transform:uppercase;margin-bottom:6px;letter-spacing:0.5px;">Facturé à</div>
+            <div style="font-weight:700;color:#1e293b;font-size:13px;margin-bottom:6px;">${titre}</div>
+            ${c.adresse ? `<div>${esc(c.adresse)}</div>` : ''}
+            ${c.cp || c.ville ? `<div>${deptDisplay}</div>` : ''}
+            ${c.tel ? `<div style="margin-top:6px">📞 ${esc(c.tel)}</div>` : ''}
+            ${c.email ? `<div>✉️ ${esc(c.email)}</div>` : ''}
+            ${c.siret ? `<div style="margin-top:4px;font-size:10px;color:#6b21a8">SIRET : ${esc(c.siret)}</div>` : ''}
+        </div>`;
+    }
+
     return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
         body{font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;padding:30px;font-size:13px;color:#1e293b;line-height:1.5;}
-        .hdr{display:flex;justify-content:space-between;border-bottom:3px solid #2563eb;padding-bottom:15px;margin-bottom:20px}
-        .hdr .right{text-align:right}
+        .hdr{position:relative;border-bottom:3px solid #2563eb;padding-bottom:15px;margin-bottom:20px;min-height:120px;}
+        .hdr .left{width:50%;display:inline-block;vertical-align:top;}
         h1{font-size:24px;margin:0 0 5px 0;color:#1e293b}
         h2{font-size:16px;margin:0;color:#64748b;font-weight:normal}
+        .title-block{display:inline-block;vertical-align:top;width:45%;text-align:right;}
+        .title-block h1{color:#2563eb}
         table{width:100%;border-collapse:collapse;margin-top:20px}
         th{background:#f8fafc;padding:8px;text-align:left;font-size:12px;border-bottom:2px solid #cbd5e1;color:#475569}
         .tot{margin-top:20px;text-align:right;font-size:14px}
@@ -664,15 +931,17 @@ function buildFactureHtml(v) {
         .payments table{margin-top:10px}
     </style></head><body>
     <div class="hdr">
-        <div>
+        <div class="left">
             <h1>${esc(v.profil.name || "Mon Établissement")}</h1>
             ${lignesEntreprise(v.profil)}
+            <div style="margin-top:10px;font-size:11px;color:#64748b;font-style:italic;">${mentionLegale}</div>
         </div>
-        <div class="right">
-            <h1 style="color:#2563eb">FACTURE</h1>
-            <h2>N° ${esc(v.id)}</h2>
+        <div class="title-block">
+            <h1>FACTURE</h1>
+            <h2 style="font-weight:700;color:#1e293b;">N° ${esc(v.id)}</h2>
             <div style="margin-top:8px;font-size:13px"><strong>Date :</strong> ${esc(v.date)}</div>
         </div>
+        ${clientBloc}
     </div>
     <table>
         <thead><tr>
@@ -698,7 +967,6 @@ function buildFactureHtml(v) {
         </table>
     </div>
     <div class="footer">
-        ${mentionLegale}<br>
         Document généré électroniquement par Ma Compta Pro.
     </div>
     </body></html>`;
@@ -758,7 +1026,6 @@ function calculerBilan(a, b) {
     L.forEach(v => {
         const signe = v.avoir ? -1 : 1;
         tot.ht += signe * v.ht; tot.tva += signe * v.tva; tot.ttc += signe * v.total;
-        // Gérer les paiements multiples
         (v.payments || []).forEach(p => {
             const m = parMode[p.mode] = parMode[p.mode] || { n: 0, ttc: 0 };
             m.n += signe; m.ttc += signe * p.amount;
@@ -789,7 +1056,7 @@ function buildBilanHtml(a, b, detail) {
     const modes = Object.keys(B.parMode).map(m => `<tr><td>${esc(m)}</td><td style="text-align:center">${B.parMode[m].n}</td><td style="text-align:right">${fmt(B.parMode[m].ttc)}</td></tr>`).join('');
     const taux = Object.keys(B.parTaux).sort((x, y) => parseFloat(x) - parseFloat(y)).map(k => `<tr><td>${esc(k)} %</td><td style="text-align:right">${fmt(B.parTaux[k].ht)}</td><td style="text-align:right">${fmt(B.parTaux[k].tva)}</td></tr>`).join('');
     const jours = unJour ? "" : `<h3>Par jour</h3><table><thead><tr><th>Date</th><th style="text-align:center">Factures</th><th style="text-align:right">Total TTC</th></tr></thead><tbody>${Object.keys(B.parJour).sort().map(k => `<tr><td>${esc(fmtJour(k))}</td><td style="text-align:center">${B.parJour[k].n}</td><td style="text-align:right">${fmt(B.parJour[k].ttc)}</td></tr>`).join('')}</tbody></table>`;
-    const lignes = !detail ? "" : `<h3>Détail des factures</h3><table><thead><tr><th>N°</th><th>Date</th><th style="text-align:right">TTC</th></tr></thead><tbody>${B.L.map(v => `<tr><td>${esc(v.id)}${v.avoir ? ' (avoir)' : ''}</td><td>${esc(new Date(v.dateTs).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</td><td style="text-align:right">${fmt(v.total)}</td></tr>`).join('')}</tbody></table>`;
+    const lignes = !detail ? "" : `<h3>Détail des factures</h3><table><thead><tr><th>N°</th><th>Date</th><th>Client</th><th style="text-align:right">TTC</th></tr></thead><tbody>${B.L.map(v => `<tr><td>${esc(v.id)}${v.avoir ? ' (avoir)' : ''}</td><td>${esc(new Date(v.dateTs).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</td><td>${v.client ? esc(getClientDisplayName(v.client)) : '<em style="color:#94a3b8">Anonyme</em>'}</td><td style="text-align:right">${fmt(v.total)}</td></tr>`).join('')}</tbody></table>`;
     const margeBloc = B.margeConnue > 0 ? `<h3>Marge brute</h3><table><tbody><tr><td>CA HT connu</td><td style="text-align:right">${fmt(B.margeConnue)}</td></tr><tr><td>Marge brute</td><td style="text-align:right">${fmt(B.marge)}</td></tr><tr><td>Taux de marge</td><td style="text-align:right">${B.tauxMarge.toFixed(1).replace('.',',')} %</td></tr></tbody></table>` : "";
     return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
         body{font-family:sans-serif;padding:20px;font-size:12px;color:#1e293b}h1{font-size:20px;margin-bottom:4px}h3{font-size:13px;margin:18px 0 4px 0;color:#2563eb}
@@ -824,11 +1091,12 @@ function csvCell(v) {
 }
 function buildCsvPeriode(a, b) {
     const B = calculerBilan(a, b);
-    let csv = "Numéro;Date;Type;Modes paiement;Total HT;Total TVA;Total TTC;Articles\n";
+    let csv = "Numéro;Date;Type;Client;Modes paiement;Total HT;Total TVA;Total TTC;Articles\n";
     B.L.forEach(v => {
         const arts = (v.items || []).map(i => i.qty + "x " + i.name + " (" + fmt(i.price) + ")").join(" | ");
         const payments = (v.payments || []).map(p => p.mode + (p.ref ? ' (' + p.ref + ')' : '') + ': ' + fmt(p.amount)).join(' + ');
-        csv += [csvCell(v.id), csvCell(v.date), v.avoir ? "Avoir" : "Facture", csvCell(payments), csvCell(v.ht.toFixed(2)), csvCell(v.tva.toFixed(2)), csvCell((v.avoir ? -v.total : v.total).toFixed(2)), csvCell(arts)].join(";") + "\n";
+        const client = v.client ? getClientDisplayName(v.client) : "Anonyme";
+        csv += [csvCell(v.id), csvCell(v.date), v.avoir ? "Avoir" : "Facture", csvCell(client), csvCell(payments), csvCell(v.ht.toFixed(2)), csvCell(v.tva.toFixed(2)), csvCell((v.avoir ? -v.total : v.total).toFixed(2)), csvCell(arts)].join(";") + "\n";
     });
     csv += "\nRécapitulatif par mode de paiement\nMode;Nombre;Total TTC\n";
     Object.keys(B.parMode).forEach(m => { csv += [csvCell(m), csvCell(B.parMode[m].n), csvCell(B.parMode[m].ttc.toFixed(2))].join(";") + "\n"; });
@@ -940,13 +1208,22 @@ function renderStock() {
 function renderHistorique() {
     const lh = document.getElementById('liste-historique');
     if (ventes.length === 0) { lh.innerHTML = '<div class="empty">Aucune facture</div>'; return; }
-    const filtered = ventes.filter(v => v.id.toLowerCase().includes(historySearch.toLowerCase()) || (v.payments && v.payments.some(p => p.mode.toLowerCase().includes(historySearch.toLowerCase()))) || (v.items && v.items.some(i => i.name.toLowerCase().includes(historySearch.toLowerCase())))).reverse().slice(0, 50);
+    const filtered = ventes.filter(v => {
+        const search = historySearch.toLowerCase();
+        if (v.id.toLowerCase().includes(search)) return true;
+        if (v.client && getClientDisplayName(v.client).toLowerCase().includes(search)) return true;
+        if (v.payments && v.payments.some(p => p.mode.toLowerCase().includes(search))) return true;
+        if (v.items && v.items.some(i => i.name.toLowerCase().includes(search))) return true;
+        return false;
+    }).reverse().slice(0, 50);
+    
     let html = filtered.map(v => {
         const badge = v.avoir ? '<span class="avoir-tag">AVOIR</span>' : (v.annulee ? '<span class="avoir-tag">ANNULÉE</span>' : '');
+        const clientBadge = v.client ? `<span class="badge purple">👤 ${esc(getClientDisplayName(v.client))}</span>` : '';
         const btnAvoir = (!v.avoir && !v.annulee) ? `<button class="btn-orange btn-mini" onclick="creerAvoir('${esc(v.id)}')">↩️</button>` : '';
         const btnSupprimer = `<button class="btn-danger btn-mini" onclick="supprimerFacture('${esc(v.id)}')">🗑️</button>`;
         const paymentsSummary = (v.payments || []).map(p => p.mode).join(' + ');
-        return `<div class="item-row ${v.annulee ? 'vente-avoir' : ''}"><span><strong>${esc(v.id)}</strong> ${badge}<br><small>${esc(v.date)} — ${esc(paymentsSummary)}<br>HT ${fmt(v.ht)} / TVA ${fmt(v.tva)}${v.avoir && v.refVente ? '<br>Sur ' + esc(v.refVente) : ''}</small></span><span style="text-align:right"><strong>${v.avoir ? '-' : ''}${fmt(v.total)}</strong><br><button class="btn-dark btn-mini" onclick="exportPdf('${esc(v.id)}')">📄</button>${btnAvoir}${btnSupprimer}</span></div>`;
+        return `<div class="item-row ${v.annulee ? 'vente-avoir' : ''}"><span><strong>${esc(v.id)}</strong> ${badge} ${clientBadge}<br><small>${esc(v.date)} — ${esc(paymentsSummary)}<br>HT ${fmt(v.ht)} / TVA ${fmt(v.tva)}${v.avoir && v.refVente ? '<br>Sur ' + esc(v.refVente) : ''}</small></span><span style="text-align:right"><strong>${v.avoir ? '-' : ''}${fmt(v.total)}</strong><br><button class="btn-dark btn-mini" onclick="exportPdf('${esc(v.id)}')">📄</button>${btnAvoir}${btnSupprimer}</span></div>`;
     }).join('');
     if (ventes.length > 50) html += `<div class="empty" style="margin-top:10px;">... et ${ventes.length - 50} autres. Utilisez l'export CSV pour tout voir.</div>`;
     lh.innerHTML = html;
@@ -972,14 +1249,16 @@ function renderAll() {
         if (!isLibre && !document.getElementById('inp-price').value) selectProd();
     }
     renderPaymentLines();
+    renderClientSelect();
 }
 function resetAll() {
     askConfirm("Réinitialiser ?", "Supprimer TOUTES les données ? Action irréversible.", "Oui, supprimer", "Annuler", (ok) => {
         if (!ok) return;
         askConfirm("Confirmation finale", "Vraiment sûr ? Faites une sauvegarde avant.", "Confirmer", "Annuler", (ok2) => {
             if (!ok2) return;
-            stocks = []; ventes = []; panier = []; profil = { name: "", siret: "", address: "", email: "", phone: "", mention: "TVA non applicable, art. 293 B du CGI" };
-            try { ['stk_data','vnt_data','prf_data','sumup_pending'].forEach(k => localStorage.removeItem(k)); } catch(e){}
+            stocks = []; ventes = []; panier = []; clients = []; 
+            profil = { name: "", siret: "", address: "", email: "", phone: "", mention: "TVA non applicable, art. 293 B du CGI" };
+            try { ['stk_data','vnt_data','prf_data','sumup_pending','clients_data'].forEach(k => localStorage.removeItem(k)); } catch(e){}
             renderAll(); showToast("Données effacées");
         });
     });
@@ -987,6 +1266,7 @@ function resetAll() {
 
 // ---------- Boot ----------
 loadAll();
+initDepartements();
 document.getElementById('bil-preset').value = 'today';
 appliquerPreset();
 renderAll();
